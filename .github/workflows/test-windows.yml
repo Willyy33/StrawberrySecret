@@ -1,0 +1,71 @@
+name: Windows Selenium Tests
+
+on:
+  workflow_dispatch:
+
+jobs:
+  selenium-test-windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+
+    steps:
+    # 1. Checkout repository
+    - name: Checkout repository
+      uses: actions/checkout@v3
+
+    # 2. Verify Firefox (already preinstalled on Windows runner)
+    - name: Verify Firefox installation
+    - run: |
+        firefox --version
+      shell: powershell
+
+    # 3. Install Geckodriver (Windows)
+    - name: Install Geckodriver 0.34.0
+      shell: powershell
+      run: |
+        Invoke-WebRequest -Uri "https://github.com/mozilla/geckodriver/releases/download/v0.34.0/geckodriver-v0.34.0-win64.zip" -OutFile "geckodriver.zip"
+        Expand-Archive geckodriver.zip -DestinationPath "$env:USERPROFILE\geckodriver"
+        echo "$env:USERPROFILE\geckodriver" | Out-File -Append $env:GITHUB_PATH
+
+    # 4. Setup Python
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    # 6. Install Apache on Windows
+    - name: Install Apache Web Server
+      run: choco install apache-httpd --no-progress -y
+      shell: powershell
+
+    # 7. Copy your Vue/PHP site into Apache www root
+    - name: Configure Apache and copy website
+      shell: powershell
+      run: |
+        $target = "C:\tools\Apache24\htdocs\DessertShop"
+        if (!(Test-Path $target)) { New-Item -ItemType Directory -Path $target }
+        Copy-Item -Path ".\DessertShop\*" -Destination $target -Recurse -Force
+
+    # 8. Start Apache server
+    - name: Start Apache server
+      shell: powershell
+      run: |
+        Start-Process "C:\tools\Apache24\bin\httpd.exe"
+        Start-Sleep -Seconds 5
+
+    # 9. Debug CSV
+    - name: Verify CSV file
+      run: |
+        dir .
+        dir .\TestScript
+      shell: powershell
+
+    # 10. Run Selenium tests
+    - name: Run Selenium Tests
+      run: python ./TestScript/selenium_test.py
+      shell: powershell
