@@ -43,8 +43,9 @@ class TestMenuCalculation(unittest.TestCase):
 
         # Load test cases from CSV
         try:
+            CSV_PATH = os.path.join(os.path.dirname(__file__), "test_cases.csv")
             self.test_cases = []
-            with open("test_cases.csv", "r") as file:
+            with open(CSV_PATH, "r") as file:
                 reader = csv.DictReader(file)
                 for row in reader:
                     self.test_cases.append(row)
