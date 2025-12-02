@@ -60,6 +60,10 @@ class TestMenuCalculation(unittest.TestCase):
         except:
             pass
 
+    def scroll_into_view(self, element):
+        self.driver.execute_script("arguments[0].scrollIntoView({behavior: 'instant', block: 'center'});", element)
+        time.sleep(0.3)
+    
     def test_menu_calculation(self):
         """Run all test cases from CSV."""
         driver = self.driver
@@ -75,6 +79,7 @@ class TestMenuCalculation(unittest.TestCase):
 
                 # Toggle the discount button according to csv 
                 toggle = driver.find_element(By.NAME, "discount")
+                self.scroll_into_view(toggle)
                 is_checked = toggle.is_selected()
                 if discount_setting == "ON" and not is_checked: 
                     toggle.click() 
@@ -86,13 +91,16 @@ class TestMenuCalculation(unittest.TestCase):
                 for index in range(1, 9):
                     name = f"qty{index}"
                     input_field = driver.find_element(By.NAME, name)
+                    self.scroll_into_view(input_field)
                     input_field.clear()
                     input_field.send_keys(qtys[index - 1])
                     time.sleep(0.2)
 
                 # Click calculate button
                 time.sleep(1)
-                driver.find_element(By.NAME, 'submit_button').click()
+                button = driver.find_element(By.NAME, 'submit_button')
+                self.scroll_into_view(button)
+                button.click()
                 time.sleep(2)
 
                 # Read total amount result
