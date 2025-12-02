@@ -21,8 +21,8 @@ class TestMenuCalculation(unittest.TestCase):
         gecko_path = "/usr/local/bin/geckodriver"
 
         # Setup browser size
-        options.add_argument("--width=1920")
-        options.add_argument("--height=1080")
+        options.add_argument("--width=2560")
+        options.add_argument("--height=1440")
         options.add_argument("--headless")
         options.add_argument("--no-sandbox")
         options.add_argument("--disable-dev-shm-usage")
