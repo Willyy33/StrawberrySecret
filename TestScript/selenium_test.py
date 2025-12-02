@@ -6,6 +6,7 @@ from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.firefox.service import Service as FirefoxService
 from selenium.webdriver.firefox.options import Options as FirefoxOptions
+from selenium.webdriver.support.ui import WebDriverWait
 from selenium.common.exceptions import (
     WebDriverException,
     NoSuchElementException,
@@ -76,7 +77,7 @@ class TestMenuCalculation(unittest.TestCase):
                 driver.get("http://localhost/DessertShop/#/")
 
                 # Toggle the discount button according to csv 
-                toggle = driver.find_element(By.NAME, "discount")
+                toggle = WebDriverWait(driver, 10).until(EC.visibility_of_element_located((By.NAME, "discount")))
                 self.scroll_into_view(toggle)
                 is_checked = toggle.is_selected()
                 if discount_setting == "ON" and not is_checked: 
@@ -112,16 +113,16 @@ class TestMenuCalculation(unittest.TestCase):
                     print(f"Test Case {i} FAILED")
                     result_type = "fail"
 
-                print(f"   Discount: {discount_setting}")
-                print(f"   Inputs: {qtys}")
-                print(f"   Expected: {expected_value}, Actual: {actual_value}\n")
+                print(f"Discount: {discount_setting}")
+                print(f"Inputs: {qtys}")
+                print(f"Expected: {expected_value}, Actual: {actual_value}\n")
 
                 # Screenshot
                 driver.get_full_page_screenshot_as_file(f"screenshots/testcase_{i}_{result_type}.png")
                 self.results.append(f"Test {i}: {result_type.upper()}")
 
             except (WebDriverException, NoSuchElementException, TimeoutException) as e:
-                print(f"⚠️ Test Case {i} ERROR: {e}\n")
+                print(f"Test Case {i} ERROR: {e}\n")
                 driver.save_screenshot(f"screenshots/testcase_{i}_error.png")
                 self.results.append(f"Test {i}: ERROR ({e})")
 
