@@ -15,11 +15,18 @@ jobs:
       uses: actions/checkout@v3
 
     # 3. Firefox is already installed on Windows runners
-    - name: Verify Firefox installation
+    - name: Verify Firefox Installation
       shell: powershell
       run: |
-        Get-Command firefox.exe
-        firefox.exe --version
+        $firefox = Get-ChildItem "C:\Program Files" -Recurse -Filter firefox.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+    
+        if ($firefox) {
+          Write-Host "Firefox found at: $($firefox.FullName)"
+          & "$($firefox.FullName)" --version
+        } else {
+          Write-Error "Firefox not found on the system."
+        }
+
 
     # 4. Install Geckodriver (Windows)
     - name: Install Geckodriver
