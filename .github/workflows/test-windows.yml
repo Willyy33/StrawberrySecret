@@ -62,6 +62,11 @@ jobs:
         dir .
         python -c "import os; print('CSV exists:', os.path.exists('test_cases.csv'))"
 
+    - name: Debug Apache files
+      shell: powershell
+      run: |
+        Get-ChildItem "C:\tools\Apache24\htdocs\DessertShop"
+        Invoke-WebRequest "http://localhost/DessertShop/#/" -UseBasicParsing
 
     # 10. Run Selenium tests
     - name: Run Selenium Tests on Windows
