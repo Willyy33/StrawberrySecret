@@ -1,0 +1,93 @@
+name: Firefox Selenium Tests
+
+on:
+  # Allow manual triggering
+  workflow_dispatch: 
+
+jobs:
+  selenium-test:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+
+    steps:
+    # copies your repository's code from GitHub and places it in the Ubuntu runner's default workspace directory at: /home/runner/work/your-repo/your-repo
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    # OPTIMIZED CACHE 1: Firefox and Geckodriver
+    - name: Cache Firefox and Geckodriver
+      uses: actions/cache@v4
+      id: browser-cache
+      with:
+        path: |
+          /opt/firefox
+          /usr/local/bin/geckodriver
+        key: firefox-102.15-gecko-0.33.0-cache-v1
+    
+    # Install Firefox & Geckodriver
+    - name: Install Firefox and Geckodriver
+      if: steps.browser-cache.outputs.cache-hit != 'true'
+      run: |
+        echo "Installing Firefox and Geckodriver..."
+
+        # Install dependencies
+        sudo apt update
+        sudo apt install -y libgtk-3-0 libdbus-glib-1-2 libxt6 libpci3 libasound2
+
+        # Install Firefox ESR 102.15
+        wget -q https://ftp.mozilla.org/pub/firefox/releases/102.15.0esr/linux-x86_64/en-US/firefox-102.15.0esr.tar.bz2
+        tar -xf firefox-102.15.0esr.tar.bz2
+        sudo mv firefox /opt/firefox
+        sudo chmod -R 755 /opt/firefox
+
+        # Install Geckodriver 0.33.0
+        wget -q https://github.com/mozilla/geckodriver/releases/download/v0.33.0/geckodriver-v0.33.0-linux64.tar.gz
+        tar -xzf geckodriver-v0.33.0-linux64.tar.gz
+        sudo mv geckodriver /usr/local/bin/
+        sudo chmod +x /usr/local/bin/geckodriver
+
+    # Use cached Firefox as the system Firefox
+    - name: Link cached Firefox as system Firefox
+      run: |
+        sudo rm -rf /usr/bin/firefox || true
+        sudo ln -s /opt/firefox/firefox /usr/bin/firefox || true
+
+    - name: Verify Firefox installation
+      run: |
+        firefox --version
+        geckodriver --version
+
+    # OPTIMIZED CACHE 2: Python (built-in, fastest)
+    - name: Set up Python
+      uses: actions/setup-python@v6
+      with:
+        python-version: '3.13'
+        cache: 'pip'
+        cache-dependency-path: 'requirements.txt'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install -r requirements.txt
+
+    - name: Install PHP Apache module
+      uses: awalsh128/cache-apt-pkgs-action@latest
+      with:
+        packages: libapache2-mod-php8.1
+        version: 1.0
+
+    - name: Configure Apache + PHP
+      run: |
+        sudo a2dismod mpm_event
+        sudo a2enmod mpm_prefork
+        sudo a2enmod php8.1
+
+    - name: Start Apache2 web server
+      run: |
+        sudo mkdir -p /var/www/html/DessertShop
+        sudo cp -r ./DessertShop/* /var/www/html/DessertShop/
+        sudo systemctl start apache2
+        sleep 3
+
+    - name: Run Selenium tests
+      run: |
+        python ./TestScript/selenium_test.py
