@@ -60,10 +60,8 @@ jobs:
       run: |
         dir .\TestScript
         dir .
-        python - <<EOF
-        import os
-        print("CSV exists:", os.path.exists("test_cases.csv"))
-        EOF
+        python -c "import os; print('CSV exists:', os.path.exists('test_cases.csv'))"
+
 
     # 10. Run Selenium tests
     - name: Run Selenium Tests on Windows
