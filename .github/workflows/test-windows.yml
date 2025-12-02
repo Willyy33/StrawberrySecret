@@ -18,6 +18,7 @@ jobs:
     - name: Verify Firefox installation
       shell: powershell
       run: |
+        Get-Command firefox.exe
         firefox.exe --version
 
     # 4. Install Geckodriver (Windows)
