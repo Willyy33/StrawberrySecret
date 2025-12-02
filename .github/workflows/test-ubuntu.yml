@@ -1,4 +1,4 @@
-name: Firefox Selenium Tests
+name: Ubuntu Selenium Tests
 
 on:
   # Allow manual triggering
