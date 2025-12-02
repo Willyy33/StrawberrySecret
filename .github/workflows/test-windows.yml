@@ -46,18 +46,54 @@ jobs:
           exit 1
         }
 
+    - name: Check Apache configuration
+      shell: powershell
+      run: |
+        $confFile = Join-Path $env:APACHE_ROOT "conf\httpd.conf"
+        echo "=== Checking DocumentRoot in httpd.conf ==="
+        Select-String -Path $confFile -Pattern "^DocumentRoot" | ForEach-Object { $_.Line }
+        Select-String -Path $confFile -Pattern "^ServerRoot" | ForEach-Object { $_.Line }
+
     - name: Configure Apache and copy project files
       shell: powershell
       run: |
-        $apacheHtdocs = Join-Path $env:APACHE_ROOT "htdocs"
+        # Stop Apache first if running
+        Get-Process httpd -ErrorAction SilentlyContinue | Stop-Process -Force
+        Start-Sleep -Seconds 2
+        
+        # Find the actual DocumentRoot from Apache config
+        $confFile = Join-Path $env:APACHE_ROOT "conf\httpd.conf"
+        $docRootLine = Select-String -Path $confFile -Pattern '^DocumentRoot\s+"([^"]+)"' | Select-Object -First 1
+        
+        if ($docRootLine -match 'DocumentRoot\s+"([^"]+)"') {
+          $apacheHtdocs = $matches[1]
+          echo "DocumentRoot found: $apacheHtdocs"
+        } else {
+          # Fallback to default
+          $apacheHtdocs = Join-Path $env:APACHE_ROOT "htdocs"
+          echo "Using default htdocs: $apacheHtdocs"
+        }
+        
+        # Ensure htdocs exists
+        if (!(Test-Path $apacheHtdocs)) {
+          New-Item -ItemType Directory -Path $apacheHtdocs -Force
+        }
+        
         $projectPath = Join-Path $apacheHtdocs "DessertShop"
         
         if (!(Test-Path $projectPath)) { 
           New-Item -ItemType Directory -Path $projectPath -Force 
         }
         
+        echo "Copying files to: $projectPath"
         Copy-Item -Path ".\DessertShop\*" -Destination $projectPath -Recurse -Force
+        
+        # Verify files were copied
+        echo "Files in destination:"
+        Get-ChildItem $projectPath
+        
         echo "PROJECT_URL=http://localhost/DessertShop/#/" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+        echo "APACHE_HTDOCS=$apacheHtdocs" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
     - name: Start Apache server
       shell: powershell
@@ -83,11 +119,32 @@ jobs:
     - name: Test Apache connection
       shell: powershell
       run: |
+        echo "Testing Apache root..."
+        try {
+          $response = Invoke-WebRequest "http://localhost/" -UseBasicParsing -TimeoutSec 10
+          echo "Root is responding: $($response.StatusCode)"
+        } catch {
+          echo "Root failed: $_"
+        }
+        
+        echo "`nTesting DessertShop path..."
         try {
           $response = Invoke-WebRequest "http://localhost/DessertShop/" -UseBasicParsing -TimeoutSec 10
-          echo "Apache is responding: $($response.StatusCode)"
+          echo "DessertShop is responding: $($response.StatusCode)"
         } catch {
-          echo "Failed to connect to Apache: $_"
+          echo "DessertShop failed: $_"
+          
+          echo "`nListing htdocs directory:"
+          Get-ChildItem $env:APACHE_HTDOCS
+          
+          echo "`nChecking if DessertShop exists:"
+          $dessertPath = Join-Path $env:APACHE_HTDOCS "DessertShop"
+          if (Test-Path $dessertPath) {
+            echo "DessertShop directory exists at: $dessertPath"
+            Get-ChildItem $dessertPath
+          } else {
+            echo "DessertShop directory NOT FOUND at: $dessertPath"
+          }
           exit 1
         }
 
@@ -104,9 +161,13 @@ jobs:
     - name: Debug Apache files
       shell: powershell
       run: |
-        $projectPath = Join-Path $env:APACHE_ROOT "htdocs\DessertShop"
+        $projectPath = Join-Path $env:APACHE_HTDOCS "DessertShop"
         echo "Files in Apache DessertShop directory:"
-        Get-ChildItem $projectPath -Recurse
+        if (Test-Path $projectPath) {
+          Get-ChildItem $projectPath -Recurse | Select-Object FullName
+        } else {
+          echo "Project path does not exist: $projectPath"
+        }
 
     - name: Run Selenium Tests on Windows
       run: |
