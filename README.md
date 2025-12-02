@@ -1,5 +1,6 @@
 ## Software Testing and Reliability Project
-![Selenium Tests](../../actions/workflows/selenium_tests.yml/badge.svg)
+![Ubuntu Selenium Tests](../../actions/workflows/test-ubuntu.yml/badge.svg)
+![Windows Selenium Tests](../../actions/workflows/test-windows.yml/badge.svg)
 
 ## Description of Project
 A web-based dessert shop billing system that allows cashier to checkout customer by selecting the desserts that the customer ordered from the menu and add it to the cart. The cart will display the selected food and quantity, as well as the total amount to pay.
