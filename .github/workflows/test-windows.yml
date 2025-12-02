@@ -80,13 +80,13 @@ jobs:
         $confFile = Join-Path $env:APACHE_ROOT "conf\httpd.conf"
         $configAddition = @"
 
-# Allow access to DessertShop directory
-<Directory "$($apacheHtdocs -replace '\\', '/')/DessertShop">
-    Options Indexes FollowSymLinks
-    AllowOverride None
-    Require all granted
-</Directory>
-"@
+        # Allow access to DessertShop directory
+        <Directory "$($apacheHtdocs -replace '\\', '/')/DessertShop">
+            Options Indexes FollowSymLinks
+            AllowOverride None
+            Require all granted
+        </Directory>
+        "@
         
         # Check if config already has our directory block
         $confContent = Get-Content $confFile -Raw
