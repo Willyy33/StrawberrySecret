@@ -52,7 +52,7 @@ jobs:
       shell: powershell
       run: |
         Start-Process "C:\tools\Apache24\bin\httpd.exe"
-        Start-Sleep -Seconds 5
+        Start-Sleep -Seconds 10
 
     # 9. Ensure the CSV test file exists and print path (debugging)
     - name: Verify CSV file
