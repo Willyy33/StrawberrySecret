@@ -76,6 +76,25 @@ jobs:
         echo "Files copied successfully:"
         Get-ChildItem $projectPath
         
+        # Update Apache configuration to allow directory access
+        $confFile = Join-Path $env:APACHE_ROOT "conf\httpd.conf"
+        $configAddition = @"
+
+# Allow access to DessertShop directory
+<Directory "$($apacheHtdocs -replace '\\', '/')/DessertShop">
+    Options Indexes FollowSymLinks
+    AllowOverride None
+    Require all granted
+</Directory>
+"@
+        
+        # Check if config already has our directory block
+        $confContent = Get-Content $confFile -Raw
+        if ($confContent -notmatch "DessertShop") {
+          Add-Content -Path $confFile -Value $configAddition
+          echo "Apache configuration updated"
+        }
+        
         echo "PROJECT_URL=http://localhost/DessertShop/#/" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
         echo "APACHE_HTDOCS=$apacheHtdocs" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
