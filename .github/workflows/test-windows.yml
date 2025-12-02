@@ -46,14 +46,6 @@ jobs:
           exit 1
         }
 
-    - name: Check Apache configuration
-      shell: powershell
-      run: |
-        $confFile = Join-Path $env:APACHE_ROOT "conf\httpd.conf"
-        echo "=== Checking DocumentRoot in httpd.conf ==="
-        Select-String -Path $confFile -Pattern "^DocumentRoot" | ForEach-Object { $_.Line }
-        Select-String -Path $confFile -Pattern "^ServerRoot" | ForEach-Object { $_.Line }
-
     - name: Configure Apache and copy project files
       shell: powershell
       run: |
@@ -61,18 +53,9 @@ jobs:
         Get-Process httpd -ErrorAction SilentlyContinue | Stop-Process -Force
         Start-Sleep -Seconds 2
         
-        # Find the actual DocumentRoot from Apache config
-        $confFile = Join-Path $env:APACHE_ROOT "conf\httpd.conf"
-        $docRootLine = Select-String -Path $confFile -Pattern '^DocumentRoot\s+"([^"]+)"' | Select-Object -First 1
-        
-        if ($docRootLine -match 'DocumentRoot\s+"([^"]+)"') {
-          $apacheHtdocs = $matches[1]
-          echo "DocumentRoot found: $apacheHtdocs"
-        } else {
-          # Fallback to default
-          $apacheHtdocs = Join-Path $env:APACHE_ROOT "htdocs"
-          echo "Using default htdocs: $apacheHtdocs"
-        }
+        # Use the actual htdocs directory path
+        $apacheHtdocs = Join-Path $env:APACHE_ROOT "htdocs"
+        echo "Using htdocs directory: $apacheHtdocs"
         
         # Ensure htdocs exists
         if (!(Test-Path $apacheHtdocs)) {
@@ -81,15 +64,16 @@ jobs:
         
         $projectPath = Join-Path $apacheHtdocs "DessertShop"
         
-        if (!(Test-Path $projectPath)) { 
-          New-Item -ItemType Directory -Path $projectPath -Force 
+        if (Test-Path $projectPath) {
+          Remove-Item -Path $projectPath -Recurse -Force
         }
+        New-Item -ItemType Directory -Path $projectPath -Force
         
-        echo "Copying files to: $projectPath"
+        echo "Copying files from .\DessertShop to: $projectPath"
         Copy-Item -Path ".\DessertShop\*" -Destination $projectPath -Recurse -Force
         
         # Verify files were copied
-        echo "Files in destination:"
+        echo "Files copied successfully:"
         Get-ChildItem $projectPath
         
         echo "PROJECT_URL=http://localhost/DessertShop/#/" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
