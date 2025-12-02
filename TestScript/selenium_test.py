@@ -17,8 +17,6 @@ class TestMenuCalculation(unittest.TestCase):
         """Runs before EACH test method - special name"""
         # Use when running locally using Firefox and geckodriver executables
         options = FirefoxOptions()
-        options.binary_location = "/opt/firefox/firefox"  
-        gecko_path = "/usr/local/bin/geckodriver"
 
         # Setup browser size
         options.add_argument("--width=2560")
@@ -29,7 +27,7 @@ class TestMenuCalculation(unittest.TestCase):
 
         # Invoke Firefox browser, maximize browser window
         try:
-            service = FirefoxService(gecko_path)
+            service = FirefoxService()
             self.driver = webdriver.Firefox(service=service, options=options)
             self.driver.maximize_window()
         except WebDriverException as e:
