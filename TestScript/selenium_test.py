@@ -106,10 +106,10 @@ class TestMenuCalculation(unittest.TestCase):
 
                 # PASS / FAIL checks
                 if actual_value == expected_value:
-                    print(f"✅ Test Case {i} PASSED")
+                    print(f"Test Case {i} PASSED")
                     result_type = "pass"
                 else:
-                    print(f"❌ Test Case {i} FAILED")
+                    print(f"Test Case {i} FAILED")
                     result_type = "fail"
 
                 print(f"   Discount: {discount_setting}")
