@@ -18,7 +18,7 @@ jobs:
     - name: Install Geckodriver
       shell: powershell
       run: |
-        Invoke-WebRequest -Uri "https://github.com/mozilla/geckodriver/releases/download/v0.34.0/geckodriver-v0.34.0-win64.zip" -OutFile "geckodriver.zip"
+        Invoke-WebRequest -Uri "https://github.com/mozilla/geckodriver/releases/download/v0.36.0/geckodriver-v0.36.0-win64.zip" -OutFile "geckodriver.zip"
         Expand-Archive geckodriver.zip -DestinationPath "$env:USERPROFILE\geckodriver"
         echo "$env:USERPROFILE\geckodriver" | Out-File -Append $env:GITHUB_PATH
 
