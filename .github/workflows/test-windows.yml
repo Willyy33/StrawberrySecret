@@ -1,74 +1,119 @@
 name: Windows Selenium Tests
 
-# 1. Allow manual triggering
 on:
   workflow_dispatch:
 
 jobs:
   selenium-test-windows:
     runs-on: windows-latest
-    timeout-minutes: 30  # 30-minute timeout
-
+    timeout-minutes: 30
+    
     steps:
-    # 2. Checkout repository code
     - name: Checkout repository
       uses: actions/checkout@v3
 
-    # 4. Install Geckodriver (Windows)
     - name: Install Geckodriver
       shell: powershell
       run: |
         Invoke-WebRequest -Uri "https://github.com/mozilla/geckodriver/releases/download/v0.36.0/geckodriver-v0.36.0-win64.zip" -OutFile "geckodriver.zip"
         Expand-Archive geckodriver.zip -DestinationPath "$env:USERPROFILE\geckodriver"
-        echo "$env:USERPROFILE\geckodriver" | Out-File -Append $env:GITHUB_PATH
+        echo "$env:USERPROFILE\geckodriver" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
-    # 5. Setup Python for Selenium tests
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
         python-version: "3.13"
-
+        
     - name: Install Python dependencies
       run: |
         python -m pip install --upgrade pip
         pip install -r requirements.txt
 
-    # 6. Install Apache on Windows using Chocolatey
     - name: Install Apache Web Server (Windows)
       shell: powershell
       run: |
         choco install apache-httpd --force --no-progress
 
-    # 7. Configure Apache document root and copy your project
+    - name: Find Apache installation path
+      shell: powershell
+      run: |
+        $apachePath = Get-ChildItem -Path "C:\Users\runneradmin\AppData\Roaming" -Filter "Apache*" -Directory | Select-Object -First 1
+        if ($apachePath) {
+          echo "APACHE_ROOT=$($apachePath.FullName)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          echo "Found Apache at: $($apachePath.FullName)"
+        } else {
+          echo "Apache not found in expected location"
+          exit 1
+        }
+
     - name: Configure Apache and copy project files
       shell: powershell
       run: |
-        $apache = "C:\tools\Apache24\htdocs\DessertShop"
-        if (!(Test-Path $apache)) { New-Item -ItemType Directory -Path $apache }
-        Copy-Item -Path ".\DessertShop\*" -Destination $apache -Recurse -Force
+        $apacheHtdocs = Join-Path $env:APACHE_ROOT "htdocs"
+        $projectPath = Join-Path $apacheHtdocs "DessertShop"
+        
+        if (!(Test-Path $projectPath)) { 
+          New-Item -ItemType Directory -Path $projectPath -Force 
+        }
+        
+        Copy-Item -Path ".\DessertShop\*" -Destination $projectPath -Recurse -Force
+        echo "PROJECT_URL=http://localhost/DessertShop/#/" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
-    # 8. Start Apache on Windows
     - name: Start Apache server
       shell: powershell
       run: |
-        Start-Process "C:\tools\Apache24\bin\httpd.exe"
+        $httpdExe = Join-Path $env:APACHE_ROOT "bin\httpd.exe"
+        
+        # Kill any existing Apache processes
+        Get-Process httpd -ErrorAction SilentlyContinue | Stop-Process -Force
+        
+        # Start Apache
+        Start-Process -FilePath $httpdExe -WindowStyle Hidden
         Start-Sleep -Seconds 10
+        
+        # Verify Apache is running
+        $process = Get-Process httpd -ErrorAction SilentlyContinue
+        if ($process) {
+          echo "Apache is running (PID: $($process.Id))"
+        } else {
+          echo "Apache failed to start"
+          exit 1
+        }
 
-    # 9. Ensure the CSV test file exists and print path (debugging)
+    - name: Test Apache connection
+      shell: powershell
+      run: |
+        try {
+          $response = Invoke-WebRequest "http://localhost/DessertShop/" -UseBasicParsing -TimeoutSec 10
+          echo "Apache is responding: $($response.StatusCode)"
+        } catch {
+          echo "Failed to connect to Apache: $_"
+          exit 1
+        }
+
     - name: Verify CSV file
       shell: powershell
       run: |
-        dir .\TestScript
-        dir .
+        echo "=== TestScript directory ==="
+        Get-ChildItem .\TestScript
+        echo "`n=== Root directory ==="
+        Get-ChildItem .
+        echo "`n=== CSV file check ==="
         python -c "import os; print('CSV exists:', os.path.exists('test_cases.csv'))"
 
     - name: Debug Apache files
       shell: powershell
       run: |
-        Get-ChildItem "C:\tools\Apache24\htdocs\DessertShop"
-        Invoke-WebRequest "http://localhost/DessertShop/#/" -UseBasicParsing
+        $projectPath = Join-Path $env:APACHE_ROOT "htdocs\DessertShop"
+        echo "Files in Apache DessertShop directory:"
+        Get-ChildItem $projectPath -Recurse
 
-    # 10. Run Selenium tests
     - name: Run Selenium Tests on Windows
       run: |
         python ./TestScript/selenium_test.py
+
+    - name: Stop Apache (cleanup)
+      if: always()
+      shell: powershell
+      run: |
+        Get-Process httpd -ErrorAction SilentlyContinue | Stop-Process -Force
