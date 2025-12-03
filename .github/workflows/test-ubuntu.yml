@@ -6,58 +6,60 @@ on:
 
 jobs:
   selenium-test:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-    # copies your repository's code from GitHub and places it in the Ubuntu runner's default workspace directory at: /home/runner/work/your-repo/your-repo
+    # Step 1: Copy repository into /home/runner/work/your-repo/your-repo
     - name: Checkout code
       uses: actions/checkout@v4
 
-    # OPTIMIZED CACHE 1: Firefox and Geckodriver
-    - name: Cache Firefox and Geckodriver
+    # Step 2: Cache Firefox and Geckodriver to reduce GitHub actions run time
+    - name: Cache Firefox ESR and Geckodriver
       uses: actions/cache@v4
       id: browser-cache
       with:
         path: |
           /opt/firefox
           /usr/local/bin/geckodriver
-        key: firefox-102.15-gecko-0.33.0-cache-v1
+        key: firefox-esr115-geckodriver-latest-v1
     
-    # Install Firefox & Geckodriver
-    - name: Install Firefox and Geckodriver
+    # Step 3: Install Firefox and Geckodriver if cache not found
+    - name: Install Latest Firefox ESR and Geckodriver
       if: steps.browser-cache.outputs.cache-hit != 'true'
       run: |
-        echo "Installing Firefox and Geckodriver..."
+        echo "Installing Latest Firefox ESR and Geckodriver..."
 
-        # Install dependencies
+        # Install dependencies needed by Firefox in headless mode
         sudo apt update
-        sudo apt install -y libgtk-3-0 libdbus-glib-1-2 libxt6 libpci3 libasound2
+        sudo apt install -y libgtk-3-0 libdbus-glib-1-2 libxt6 libpci3 libasound2 curl
 
-        # Install Firefox ESR 102.15
-        wget -q https://ftp.mozilla.org/pub/firefox/releases/102.15.0esr/linux-x86_64/en-US/firefox-102.15.0esr.tar.bz2
-        tar -xf firefox-102.15.0esr.tar.bz2
+        # Install latest Firefox ESR
+        wget -q "https://download.mozilla.org/?product=firefox-esr-latest&os=linux64&lang=en-US" -O firefox-esr.tar.bz2
+        tar -xf firefox-esr.tar.bz2
         sudo mv firefox /opt/firefox
         sudo chmod -R 755 /opt/firefox
 
-        # Install Geckodriver 0.33.0
-        wget -q https://github.com/mozilla/geckodriver/releases/download/v0.33.0/geckodriver-v0.33.0-linux64.tar.gz
-        tar -xzf geckodriver-v0.33.0-linux64.tar.gz
+        # Install the latest Geckodriver release via GitHub API
+        GECKO_VERSION=$(curl -s https://api.github.com/repos/mozilla/geckodriver/releases/latest | grep tag_name | cut -d '"' -f 4)
+        wget -q https://github.com/mozilla/geckodriver/releases/download/${GECKO_VERSION}/geckodriver-${GECKO_VERSION}-linux64.tar.gz
+        tar -xzf geckodriver-${GECKO_VERSION}-linux64.tar.gz
         sudo mv geckodriver /usr/local/bin/
         sudo chmod +x /usr/local/bin/geckodriver
 
-    # Use cached Firefox as the system Firefox
-    - name: Link cached Firefox as system Firefox
+    # Step 4: Link Firefox to system path (/usr/bin)
+    - name: Link Firefox to system path 
       run: |
         sudo rm -rf /usr/bin/firefox || true
         sudo ln -s /opt/firefox/firefox /usr/bin/firefox || true
 
-    - name: Verify Firefox installation
+    # Step 5: Verify Firefox and GeckoDriver installation
+    - name: Verify Firefox and GeckoDriver installation
       run: |
         firefox --version
         geckodriver --version
 
-    # OPTIMIZED CACHE 2: Python (built-in, fastest)
+    # Step 6:: Set up the built-in Python (fastest)
     - name: Set up Python
       uses: actions/setup-python@v6
       with:
@@ -65,22 +67,26 @@ jobs:
         cache: 'pip'
         cache-dependency-path: 'requirements.txt'
 
-    - name: Install dependencies
+    # Step 7: Install the required Python dependencies (selenium)
+    - name: Install Python dependencies
       run: |
         python -m pip install -r requirements.txt
 
+    # Step 8: Cache PHP Apache module
     - name: Install PHP Apache module
       uses: awalsh128/cache-apt-pkgs-action@latest
       with:
         packages: libapache2-mod-php8.1
         version: 1.0
 
-    - name: Configure Apache + PHP
+    # Step 9: Configure Apache for PHP
+    - name: Configure Apache and PHP
       run: |
         sudo a2dismod mpm_event
         sudo a2enmod mpm_prefork
         sudo a2enmod php8.1
 
+    # Step 10: Deploy web application into Apache web root
     - name: Start Apache2 web server
       run: |
         sudo mkdir -p /var/www/html/DessertShop
@@ -88,6 +94,7 @@ jobs:
         sudo systemctl start apache2
         sleep 3
 
+    # Step 10: Run Selenium Tests
     - name: Run Selenium tests
       run: |
         python ./TestScript/selenium_test.py
