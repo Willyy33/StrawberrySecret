@@ -81,6 +81,7 @@ jobs:
             Write-Host "Apache is up. Status: $($response.StatusCode)"
         } catch {
             Write-Error "Failed to reach Apache"
+        }
 
     - name: Verify CSV file
       shell: powershell
