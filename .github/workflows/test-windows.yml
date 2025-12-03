@@ -34,16 +34,14 @@ jobs:
     # Install Apache and PHP (ThreadSafe is required for Apache integration)
     - name: Install Apache and PHP
       run: |
-        choco install apache-httpd --force --no-progress
-        choco install php --package-parameters '"/ThreadSafe /InstallDir:C:\tools\php"' --force --no-progress
+        choco install apache-httpd --no-progress
+        choco install php --package-parameters '"/ThreadSafe /InstallDir:C:\tools\php"' --no-progress
 
     # Configure Apache to load the PHP module
     - name: Configure Apache with PHP
       shell: powershell
       run: |
-        # Chocolatey installs to C:\tools\Apache24 by default
-        $apacheBase = "C:\tools\Apache24"
-        $apacheConf = "$apacheBase\conf\httpd.conf"
+        $apacheConf = "C:\Apache24\conf\httpd.conf"
         $phpDir = "C:/tools/php"
         
         # Append PHP config to httpd.conf
@@ -59,11 +57,11 @@ jobs:
         # Set DirectoryIndex to prioritize index.php
         (Get-Content $apacheConf) -replace 'DirectoryIndex index.html', 'DirectoryIndex index.php index.html' | Set-Content $apacheConf
 
-    # Deploy App to Apache Web Root (C:\tools\Apache24\htdocs)
+    # Deploy App to Apache Web Root (C:\Apache24\htdocs)
     - name: Deploy Application
       shell: powershell
       run: |
-        $dest = "C:\tools\Apache24\htdocs\DessertShop"
+        $dest = "C:\Apache24\htdocs\DessertShop"
         New-Item -ItemType Directory -Force -Path $dest
         Copy-Item -Recurse -Force ".\DessertShop\*" "$dest\"
 
