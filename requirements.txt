@@ -1,1 +1,6 @@
+pytest
+pytest-html
+pytest-metadata
+pytest-json-report
+matplotlib
 selenium>=4.38.0

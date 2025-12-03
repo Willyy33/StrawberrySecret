@@ -1,7 +1,9 @@
-import unittest
+import pytest
 import time
+import shutil
 import csv
 import os
+from datetime import datetime
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.firefox.service import Service as FirefoxService
@@ -14,10 +16,17 @@ from selenium.common.exceptions import (
     TimeoutException
 )
 
-class TestMenuCalculation(unittest.TestCase):
-    def setUp(self):
+class TestMenuCalculation:
+    @classmethod
+    def setUp(cls):
         """Runs before EACH test method - special name"""
         # Use when running locally using Firefox and geckodriver executables
+        # Screenshot Folder Reset
+        cls.scr_dir = "screenshots"
+        if os.path.exists(cls.scr_dir):
+            shutil.rmtree(cls.scr_dir)
+        os.makedirs(cls.scr_dir, exist_ok=True)
+        
         options = FirefoxOptions()
 
         # Setup browser size
