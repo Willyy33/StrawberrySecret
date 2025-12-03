@@ -32,7 +32,7 @@ jobs:
 
         # Install dependencies needed by Firefox in headless mode
         sudo apt update
-        sudo apt install -y libgtk-3-0 libdbus-glib-1-2 libxt6 libpci3 libasound2 curl
+        sudo apt install -y libgtk-3-0 libdbus-glib-1-2 libxt6 libpci3 curl
 
         # Install latest Firefox ESR
         wget -q "https://download.mozilla.org/?product=firefox-esr-latest&os=linux64&lang=en-US" -O firefox-esr.tar.bz2
