@@ -20,46 +20,24 @@ jobs:
       id: browser-cache
       with:
         path: |
-          /opt/firefox
-          /usr/local/bin/geckodriver
-        key: firefox-esr115-geckodriver-latest-v1
-    
+          /usr/bin/firefox
+          /usr/bin/geckodriver
+        key: firefox-geckodriver-cache-v1
+
     # Step 3: Install Firefox and Geckodriver if cache not found
-    - name: Install Latest Firefox ESR and Geckodriver
+    - name: Install Firefox and Geckodriver
       if: steps.browser-cache.outputs.cache-hit != 'true'
       run: |
-        echo "Installing Latest Firefox ESR and Geckodriver..."
+        sudo apt-get update
+        sudo apt-get install -y firefox geckodriver
 
-        # Install dependencies needed by Firefox in headless mode
-        sudo apt update
-        sudo apt install -y libgtk-3-0 libdbus-glib-1-2 libxt6 libpci3 curl
-
-        # Install latest Firefox ESR
-        wget -q "https://download.mozilla.org/?product=firefox-esr-latest&os=linux64&lang=en-US" -O firefox-esr.tar.bz2
-        tar -xf firefox-esr.tar.bz2
-        sudo mv firefox /opt/firefox
-        sudo chmod -R 755 /opt/firefox
-
-        # Install the latest Geckodriver release via GitHub API
-        GECKO_VERSION=$(curl -s https://api.github.com/repos/mozilla/geckodriver/releases/latest | grep tag_name | cut -d '"' -f 4)
-        wget -q https://github.com/mozilla/geckodriver/releases/download/${GECKO_VERSION}/geckodriver-${GECKO_VERSION}-linux64.tar.gz
-        tar -xzf geckodriver-${GECKO_VERSION}-linux64.tar.gz
-        sudo mv geckodriver /usr/local/bin/
-        sudo chmod +x /usr/local/bin/geckodriver
-
-    # Step 4: Link Firefox to system path (/usr/bin)
-    - name: Link Firefox to system path 
-      run: |
-        sudo rm -rf /usr/bin/firefox || true
-        sudo ln -s /opt/firefox/firefox /usr/bin/firefox || true
-
-    # Step 5: Verify Firefox and GeckoDriver installation
+    # Step 4: Verify Firefox and GeckoDriver installation
     - name: Verify Firefox and GeckoDriver installation
       run: |
         firefox --version
         geckodriver --version
 
-    # Step 6:: Set up the built-in Python (fastest)
+    # Step 5:: Set up the built-in Python (fastest)
     - name: Set up Python
       uses: actions/setup-python@v6
       with:
@@ -67,26 +45,26 @@ jobs:
         cache: 'pip'
         cache-dependency-path: 'requirements.txt'
 
-    # Step 7: Install the required Python dependencies (selenium)
+    # Step 6: Install the required Python dependencies (selenium)
     - name: Install Python dependencies
       run: |
         python -m pip install -r requirements.txt
 
-    # Step 8: Cache PHP Apache module
+    # Step 7: Cache PHP Apache module
     - name: Install PHP Apache module
       uses: awalsh128/cache-apt-pkgs-action@latest
       with:
         packages: libapache2-mod-php8.1
         version: 1.0
 
-    # Step 9: Configure Apache for PHP
+    # Step 8: Configure Apache for PHP
     - name: Configure Apache and PHP
       run: |
         sudo a2dismod mpm_event
         sudo a2enmod mpm_prefork
         sudo a2enmod php8.1
 
-    # Step 10: Deploy web application into Apache web root
+    # Step 9: Deploy web application into Apache web root
     - name: Start Apache2 web server
       run: |
         sudo mkdir -p /var/www/html/DessertShop
