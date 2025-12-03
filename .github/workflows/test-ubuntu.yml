@@ -27,21 +27,23 @@ jobs:
     - name: Install Firefox ESR 128 and Geckodriver 0.36.0
       if: steps.browser-cache.outputs.cache-hit != 'true'
       run: |
-        echo "Installing Firefox ESR 128 and Geckodriver 0.36.0..."
+        FIREFOX_VERSION="128.0esr"
+        GECKO_VERSION="0.36.0"
+        echo "Installing Firefox ESR $FIREFOX_VERSION and Geckodriver $GECKO_VERSION..."
 
         # Install dependencies required by Firefox
         sudo apt update
         sudo apt install -y libgtk-3-0 libdbus-glib-1-2 libxt6 libpci3 libasound2 curl wget
 
         # Install Firefox ESR 128
-        wget -q https://ftp.mozilla.org/pub/firefox/releases/128.0esr/linux-x86_64/en-US/firefox-128.0esr.tar.bz2
-        tar -xf firefox-128.0esr.tar.bz2
+        wget -q "https://ftp.mozilla.org/pub/firefox/releases/${FIREFOX_VERSION}/linux-x86_64/en-US/firefox-${FIREFOX_VERSION}.tar.bz2"
+        tar -xf firefox-${FIREFOX_VERSION}.tar.bz2
         sudo mv firefox /opt/firefox
         sudo chmod -R 755 /opt/firefox
 
         # Install Geckodriver 0.36.0
-        wget -q https://github.com/mozilla/geckodriver/releases/download/v0.36.0/geckodriver-v0.36.0-linux64.tar.gz
-        tar -xzf geckodriver-v0.36.0-linux64.tar.gz
+        wget -q "https://github.com/mozilla/geckodriver/releases/download/v${GECKO_VERSION}/geckodriver-v${GECKO_VERSION}-linux64.tar.gz"
+        tar -xzf geckodriver-v${GECKO_VERSION}-linux64.tar.gz
         sudo mv geckodriver /usr/local/bin/
         sudo chmod +x /usr/local/bin/geckodriver
 
