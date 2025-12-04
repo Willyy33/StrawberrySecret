@@ -25,70 +25,59 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements.txt
 
-    # 4. Install Apache using Chocolatey
+    # 5. Install Apache using Chocolatey
     - name: Install Apache Web Server (Windows)
       shell: powershell
       run: |
         choco install apache-httpd --force --no-progress
 
-    # 5. Configure Apache document root and copy project files
+    # 6. Configure Apache document root and copy project files
     - name: Configure Apache and copy project files
       shell: powershell
       run: |
-        $apacheRoot = "C:\Users\runneradmin\AppData\Roaming\Apache24"
-        $htdocs = Join-Path $apacheRoot "htdocs"
-        $projectPath = Join-Path $htdocs "DessertShop"
+        $apache = "C:\tools\Apache24\htdocs\DessertShop"
+        if (!(Test-Path $apache)) { New-Item -ItemType Directory -Path $apache }
+        Copy-Item -Path ".\DessertShop\*" -Destination $apache -Recurse -Force
 
-        # Ensure htdocs and project directory exist
-        if (!(Test-Path $htdocs)) { New-Item -ItemType Directory -Path $htdocs -Force }
-        if (Test-Path $projectPath) { Remove-Item $projectPath -Recurse -Force }
-        New-Item -ItemType Directory -Path $projectPath -Force
-
-        # Copy project files
-        Copy-Item -Path ".\DessertShop\*" -Destination $projectPath -Recurse -Force
-        Write-Host "Copied DessertShop to $projectPath"
-
-    # 6. Start Apache server
+    # 7. Start Apache server
     - name: Start Apache server
       shell: powershell
       run: |
-        $httpdExe = "C:\Users\runneradmin\AppData\Roaming\Apache24\bin\httpd.exe"
-        # Kill any existing Apache processes
-        Get-Process httpd -ErrorAction SilentlyContinue | Stop-Process -Force
-        Start-Sleep -Seconds 3
-        # Start Apache
-        Start-Process -FilePath $httpdExe
+        Start-Process "C:\tools\Apache24\bin\httpd.exe"
         Start-Sleep -Seconds 10
 
-    - name: List all directories on Windows runner
-      shell: powershell
-      run: |
-        Write-Host "Listing root directories:"
-        Get-ChildItem -Path C:\ -Force
-        Write-Host "Listing user profile directories:"
-        Get-ChildItem -Path $env:USERPROFILE -Force
-
-
-    # 7. Verify DessertShop is accessible
     - name: Test DessertShop access
       shell: powershell
       run: |
-        $url = "http://localhost/DessertShop/#/"
+        $url = "http://127.0.0.1/DessertShop/#/"
         Write-Host "Testing access to $url"
+
         try {
             $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10
             if ($response.StatusCode -eq 200) {
-                Write-Host "DessertShop is accessible"
-            } else {
-                Write-Host "DessertShop returned status: $($response.StatusCode)"
+                Write-Host "DessertShop is accessible."
+                Write-Host "Preview of page content:"
+                Write-Host $response.Content.Substring(0, [Math]::Min(300, $response.Content.Length))
+            }
+            else {
+                Write-Host "DessertShop returned status code $($response.StatusCode)"
                 exit 1
             }
-        } catch {
-            Write-Host "Failed to access DessertShop"
+        }
+        catch {
+            Write-Host "Failed to access DessertShop: $_"
             exit 1
         }
 
-    # 8. Run Selenium tests
-    - name: Run Selenium Tests on Windows
+
+    # 9. Verify CSV file exists in TestScript folder
+    - name: Verify CSV file
+      shell: powershell
       run: |
-        python ./TestScript/selenium_test.py
+        dir .\TestScript
+        python -c "import os; print('CSV exists:', os.path.exists('TestScript/test_cases.csv'))"
+
+    # 10. Run Selenium tests from TestScript directory
+    - name: Run Selenium Tests on Windows
+      working-directory: ./TestScript
+      run: python selenium_test.py
