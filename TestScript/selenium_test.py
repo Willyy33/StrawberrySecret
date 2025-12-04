@@ -17,7 +17,6 @@ from selenium.common.exceptions import (
 )
 
 class TestMenuCalculation:
-    @classmethod
     def setUp(self):
         """Runs before EACH test method - special name"""
         # Use when running locally using Firefox and geckodriver executables        
