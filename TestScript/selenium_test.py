@@ -8,8 +8,6 @@ from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.firefox.service import Service as FirefoxService
 from selenium.webdriver.firefox.options import Options as FirefoxOptions
-from selenium.webdriver.chrome.service import Service as Service
-from selenium.webdriver.chrome.options import Options as Options
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.common.exceptions import (
@@ -22,7 +20,7 @@ class TestMenuCalculation(unittest.TestCase):
     def setUp(self):
         """Runs before EACH test method - special name"""
         # Use when running locally using Firefox and geckodriver executables        
-        options = Options()
+        options = FirefoxOptions()
         
         # Setup browser size
         options.add_argument("--width=2560")
@@ -33,7 +31,7 @@ class TestMenuCalculation(unittest.TestCase):
 
         # Invoke Firefox browser, maximize browser window
         try:
-            service = Service()
+            service = FirefoxService()
             self.driver = webdriver.Chrome(service=service, options=options)
             self.driver.maximize_window()
         except WebDriverException as e:
