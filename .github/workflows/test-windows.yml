@@ -7,25 +7,17 @@ jobs:
   selenium-test-windows:
     runs-on: windows-latest
     timeout-minutes: 30
-    
+
     steps:
+    # -------------------------------------------------------
     # 1. Checkout repository
+    # -------------------------------------------------------
     - name: Checkout repository
       uses: actions/checkout@v4
 
-    # 2. Install Firefox ESR 128
-    - name: Install Firefox ESR 128
-      shell: powershell
-      run: |
-        $version = "128.0esr"
-        $url = "https://ftp.mozilla.org/pub/firefox/releases/$version/win64/en-US/Firefox%20Setup%20$version.exe"
-        Invoke-WebRequest -Uri $url -OutFile firefox_installer.exe
-        Start-Process firefox_installer.exe -ArgumentList "/S" -Wait
-
-        # Add to PATH
-        echo "C:\Program Files\Mozilla Firefox" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-
-    # 3. Install Geckodriver 0.36.0
+    # -------------------------------------------------------
+    # 2. Install Geckodriver 0.36.0
+    # -------------------------------------------------------
     - name: Install Geckodriver 0.36.0
       shell: powershell
       run: |
@@ -34,66 +26,95 @@ jobs:
         Expand-Archive geckodriver.zip -DestinationPath "$env:USERPROFILE\geckodriver"
         echo "$env:USERPROFILE\geckodriver" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
-    # 4. Verify Browser + Driver
-    - name: Verify Firefox and Geckodriver Version
-      shell: powershell
-      run: |
-        firefox --version
-        geckodriver --version
-
-    # 5. Setup Python
+    # -------------------------------------------------------
+    # 3. Install Python
+    # -------------------------------------------------------
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
         python-version: "3.13"
 
-    - name: Install Python dependencies
+    - name: Install dependencies
       run: |
-        python -m pip install --upgrade pip
+        pip install --upgrade pip
         pip install -r requirements.txt
 
-    # 6. Install Apache (Chocolatey)
-    - name: Install Apache Web Server
+    # -------------------------------------------------------
+    # 4. Install Apache from Apache Lounge
+    # -------------------------------------------------------
+    - name: Install Apache (Apache Lounge)
       shell: powershell
       run: |
-        choco install apache-httpd -y --force
+        Write-Host "Downloading Apache Lounge (Apache HTTPD)..."
+
+        # Download Apache Lounge ZIP (replace with version you want)
+        $apacheZip = "httpd-2.4.62-win64-VS17.zip"
+        Invoke-WebRequest -Uri "https://www.apachelounge.com/download/$apacheZip" -OutFile "apache.zip"
+
+        # Extract to C:\Apache24 (same as your local Windows)
+        Expand-Archive -Force apache.zip -DestinationPath "C:\"
+
+        # Rename extracted folder to Apache24
+        Rename-Item -Path "C:\Apache24-*" -NewName "Apache24"
+
+        # Verify
+        Write-Host "Apache installed at C:\Apache24"
+
+        # Install Apache as a service
+        Set-Location "C:\Apache24\bin"
+        ./httpd.exe -k install
 
         # Start Apache
-        & "C:\tools\Apache24\bin\httpd.exe" -k start
+        ./httpd.exe -k start
         Start-Sleep -Seconds 5
 
-    # 7. Deploy DessertShop
+    # -------------------------------------------------------
+    # 5. Deploy Vue App to Apache
+    # -------------------------------------------------------
     - name: Deploy DessertShop to Apache
       shell: powershell
       run: |
-        $dest = "C:\tools\Apache24\htdocs\DessertShop"
+        $dest = "C:\Apache24\htdocs\DessertShop"
         New-Item -ItemType Directory -Force -Path $dest
         Copy-Item -Recurse -Force ".\DessertShop\*" "$dest\"
 
-    # 8. Verify Apache URL
-    - name: Verify Apache Served Site
+    # -------------------------------------------------------
+    # 6. Verify Apache is working
+    # -------------------------------------------------------
+    - name: Verify Apache Deployment
       shell: powershell
       run: |
-        Get-ChildItem "C:\tools\Apache24\htdocs\DessertShop"
-        Invoke-WebRequest "http://localhost/DessertShop/" -UseBasicParsing
+        Write-Host "Checking http://localhost/DessertShop/"
+        try {
+          $r = Invoke-WebRequest "http://localhost/DessertShop/" -UseBasicParsing
+          Write-Host "Apache responded with status: $($r.StatusCode)"
+        } catch {
+          Write-Error "Apache is NOT serving DessertShop."
+          exit 1
+        }
 
-    # 9. CSV Debug
-    - name: Verify CSV file
+    # -------------------------------------------------------
+    # 7. Check CSV
+    # -------------------------------------------------------
+    - name: Check test_cases.csv exists
       shell: powershell
       run: |
-        Get-ChildItem .\TestScript
         python - <<EOF
         import os
-        print("CSV exists:", os.path.exists("test_cases.csv"))
+        print("test_cases.csv exists:", os.path.exists("test_cases.csv"))
         EOF
 
-    # 10. Run Selenium Tests
+    # -------------------------------------------------------
+    # 8. Run Selenium Tests
+    # -------------------------------------------------------
     - name: Run Selenium Tests
       shell: powershell
       run: |
         python ./TestScript/selenium_test.py
 
-    # 11. Stop Apache
+    # -------------------------------------------------------
+    # 9. Stop Apache ALWAYS
+    # -------------------------------------------------------
     - name: Stop Apache
       if: always()
       shell: powershell
