@@ -123,12 +123,12 @@ class TestMenuCalculation(unittest.TestCase):
                 print(f"Expected: {expected_value}, Actual: {actual_value}\n")
 
                 # Screenshot
-                driver.get_full_page_screenshot_as_file(f"screenshots/testcase_{i}_{result_type}.png")
+                #driver.get_full_page_screenshot_as_file(f"screenshots/testcase_{i}_{result_type}.png")
                 self.results.append(f"Test {i}: {result_type.upper()}")
 
             except (WebDriverException, NoSuchElementException, TimeoutException) as e:
                 print(f"Test Case {i} ERROR: {e}\n")
-                driver.save_screenshot(f"screenshots/testcase_{i}_error.png")
+                #driver.save_screenshot(f"screenshots/testcase_{i}_error.png")
                 self.results.append(f"Test {i}: ERROR ({e})")
 
 if __name__ == "__main__":
