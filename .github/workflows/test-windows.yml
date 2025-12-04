@@ -15,29 +15,7 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v4
 
-    # -------------------------------
-    # 2. Install Firefox ESR 128
-    # -------------------------------
-    - name: Install Firefox ESR 128
-      shell: powershell
-      run: |
-        $FIREFOX_VERSION = "128.0esr"
-        $downloadUrl = "https://ftp.mozilla.org/pub/firefox/releases/$FIREFOX_VERSION/win64/en-US/Firefox%20Setup%20$FIREFOX_VERSION.exe"
-
-        Write-Host "Downloading Firefox ESR $FIREFOX_VERSION..."
-        Invoke-WebRequest -Uri $downloadUrl -OutFile "firefox_installer.exe"
-
-        Write-Host "Installing Firefox ESR silently..."
-        Start-Process -FilePath ".\firefox_installer.exe" -ArgumentList "/S" -Wait
-
-        # Add Firefox to PATH
-        $firefoxPath = "C:\Program Files\Mozilla Firefox"
-        if (Test-Path "$firefoxPath\firefox.exe") {
-            echo "$firefoxPath" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-        } else {
-            Write-Error "Firefox failed to install!"
-        }
-
+    
     # -------------------------------
     # 3. Install Geckodriver 0.36.0
     # -------------------------------
