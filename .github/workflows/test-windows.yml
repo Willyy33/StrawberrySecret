@@ -62,7 +62,8 @@ jobs:
         $conf_file  = "C:\tools\Apache24\conf\httpd.conf"
 
         # Start Apache as console app
-        Start-Process $apache_bin -ArgumentList "-k start" -PassThru
+        # Start-Process $apache_bin -ArgumentList "-k start" -PassThru
+        Start-Service -Name "Apache"
 
         # Give Apache time to start
         Start-Sleep -Seconds 15
