@@ -12,7 +12,7 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    # Python
+    # Python setup
     - name: Set up Python
       uses: actions/setup-python@v6
       with:
@@ -23,11 +23,12 @@ jobs:
     - name: Install Python dependencies
       run: python -m pip install -r requirements.txt
 
+    # Install Apache + PHP
     - name: Install Apache + PHP
       shell: powershell
       run: |
-        choco install apache-httpd --yes
-        choco install php --yes
+        choco install apache-httpd --force
+        choco install php --force
 
     # Configure Apache DocumentRoot
     - name: Configure Apache web root
@@ -37,19 +38,19 @@ jobs:
         New-Item -Path $htdocs -ItemType Directory -Force
         Copy-Item -Path ".\DessertShop\*" -Destination $htdocs -Recurse -Force
 
-    # Start Apache
-    - name: Start Apache
+    # Start Apache in the foreground
+    - name: Start Apache (foreground)
       shell: powershell
       run: |
-        Start-Process "C:\tools\Apache24\bin\httpd.exe"
-        Start-Sleep -Seconds 5
+        Start-Process "C:\tools\Apache24\bin\httpd.exe" -ArgumentList "-k", "start" -NoNewWindow -PassThru
+        Start-Sleep -Seconds 10  # give time to start
 
     # Check if the website is accessible
     - name: Wait for website
       shell: powershell
       run: |
-        $url = "http://127.0.0.1/DessertShop/"  # remove fragment
-        $maxRetries = 10
+        $url = "http://127.0.0.1/"  # adjusted to match htdocs root
+        $maxRetries = 15
         $waitSec = 3
         $i = 0
         while ($i -lt $maxRetries) {
@@ -67,6 +68,6 @@ jobs:
         Write-Error "Website did not become ready after $($maxRetries*$waitSec) seconds"
         exit 1
 
-    # Run Selenium Tests (Chrome)
+    # Run Selenium Tests (Chrome headless)
     - name: Run Selenium tests
       run: python ./TestScript/selenium_test.py
