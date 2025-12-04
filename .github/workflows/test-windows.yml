@@ -9,11 +9,15 @@ jobs:
     timeout-minutes: 30
 
     steps:
+    # -------------------------------
     # 1. Checkout repository
+    # -------------------------------
     - name: Checkout repository
       uses: actions/checkout@v4
 
+    # -------------------------------
     # 2. Install Geckodriver 0.36.0
+    # -------------------------------
     - name: Install Geckodriver 0.36.0
       shell: powershell
       run: |
@@ -22,7 +26,9 @@ jobs:
         Expand-Archive geckodriver.zip -DestinationPath "$env:USERPROFILE\geckodriver"
         echo "$env:USERPROFILE\geckodriver" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
+    # -------------------------------
     # 3. Setup Python
+    # -------------------------------
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
@@ -33,26 +39,39 @@ jobs:
         pip install --upgrade pip
         pip install -r requirements.txt
 
-    # 4. Install Apache via Chocolatey (default path)
-    - name: Install Apache via Chocolatey
+    # -------------------------------
+    # 4. Install Apache via Chocolatey
+    # -------------------------------
+    - name: Install Apache
       shell: powershell
       run: |
         Stop-Service -Name W3SVC -ErrorAction SilentlyContinue
 
         choco install apache-httpd --params '"/installLocation:C:\tools /port:80"' -y --force
 
-        Start-Service -Name Apache
-        Start-Sleep -Seconds 5
-
-    # 5. Deploy DessertShop to default Apache htdocs
-    - name: Deploy DessertShop
+    # -------------------------------
+    # 5. Deploy DessertShop
+    # -------------------------------
+    - name: Deploy DessertShop to Apache
       shell: powershell
       run: |
-        $dest = "C:\tools\Apache24\htdocs\DessertShop"
-        New-Item -ItemType Directory -Force -Path $dest
-        Copy-Item ".\DessertShop\*" "$dest" -Recurse -Force
+        $htdocs = "C:\tools\htdocs"
+        New-Item -ItemType Directory -Force -Path "$htdocs\DessertShop"
+        Copy-Item ".\DessertShop\*" "$htdocs\DessertShop" -Recurse -Force
 
-    # 6. Verify Apache deployment
+    # -------------------------------
+    # 6. Start Apache manually
+    # -------------------------------
+    - name: Start Apache manually
+      shell: powershell
+      run: |
+        Write-Host "Starting Apache manually..."
+        Start-Process -FilePath "C:\tools\bin\httpd.exe" -ArgumentList "-f C:\tools\conf\httpd.conf -k start"
+        Start-Sleep -Seconds 5
+
+    # -------------------------------
+    # 7. Verify Apache Deployment
+    # -------------------------------
     - name: Verify Apache Deployment
       shell: powershell
       run: |
@@ -65,8 +84,10 @@ jobs:
           exit 1
         }
 
-    # 7. Verify CSV file exists
-    - name: Check test_cases.csv
+    # -------------------------------
+    # 8. Check CSV
+    # -------------------------------
+    - name: Check test_cases.csv exists
       shell: powershell
       run: |
         python - <<EOF
@@ -74,13 +95,17 @@ jobs:
         print("test_cases.csv exists:", os.path.exists("test_cases.csv"))
         EOF
 
-    # 8. Run Selenium Tests
+    # -------------------------------
+    # 9. Run Selenium Tests
+    # -------------------------------
     - name: Run Selenium Tests
       shell: powershell
       run: |
         python ./TestScript/selenium_test.py
 
-    # 9. Stop Apache (always)
+    # -------------------------------
+    # 10. Stop Apache (cleanup)
+    # -------------------------------
     - name: Stop Apache
       if: always()
       shell: powershell
