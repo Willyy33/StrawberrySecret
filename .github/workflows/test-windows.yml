@@ -49,7 +49,7 @@ jobs:
     - name: Test DessertShop access
       shell: powershell
       run: |
-        $url = "http://localhost/DessertShop/index.html"
+        $url = "http://localhost/DessertShop/#/"
         Write-Host "Testing access to $url"
 
         try {
