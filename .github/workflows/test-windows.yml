@@ -62,7 +62,7 @@ jobs:
         $conf_file  = "C:\tools\Apache24\conf\httpd.conf"
 
         # Start Apache as console app
-        Start-Process $apache_bin -ArgumentList "-f `"$conf_file`"" -PassThru
+        Start-Process $apache_bin -ArgumentList "-k start" -PassThru
 
         # Give Apache time to start
         Start-Sleep -Seconds 15
@@ -71,7 +71,7 @@ jobs:
     - name: Wait for website
       shell: powershell
       run: |
-        $url = "http://127.0.0.1/DessertShop/#/"  # adjusted to match htdocs root
+        $url = "http://127.0.0.1/DessertShop/"  # adjusted to match htdocs root
         $maxRetries = 10
         $waitSec = 3
         $i = 0
