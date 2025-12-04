@@ -79,7 +79,7 @@ class TestMenuCalculation(unittest.TestCase):
 
             try:
                 # Load website
-                driver.get("http://127.0.0.1/DessertShop/#/")
+                driver.get("http://127.0.0.1/#/")
 
                 # Toggle the discount button according to csv 
                 toggle = WebDriverWait(driver, 10).until(EC.visibility_of_element_located((By.NAME, "discount")))
