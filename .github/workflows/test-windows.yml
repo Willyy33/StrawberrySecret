@@ -61,11 +61,12 @@ jobs:
         $apache_bin = "C:\tools\Apache24\bin\httpd.exe"
         $conf_file  = "C:\tools\Apache24\conf\httpd.conf"
 
-        # Run Apache directly — console application mode
-        Start-Process $apache_bin -ArgumentList "-f", $conf_file -n -NoNewWindow -PassThru
+        # Start Apache as console app
+        Start-Process $apache_bin -ArgumentList "-f `"$conf_file`"" -PassThru
 
         # Give Apache time to start
         Start-Sleep -Seconds 15
+
 
 
     # Check if the website is accessible
