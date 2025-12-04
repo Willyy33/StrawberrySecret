@@ -47,26 +47,22 @@ jobs:
       run: |
         Write-Host "Downloading Apache Lounge (Apache HTTPD)..."
 
-        # Download Apache Lounge ZIP (replace with version you want)
         $apacheZip = "httpd-2.4.62-win64-VS17.zip"
-        Invoke-WebRequest -Uri "https://www.apachelounge.com/download/$apacheZip" -OutFile "apache.zip"
+        $apacheUrl = "https://www.apachelounge.com/download/VS17/binaries/$apacheZip"
 
-        # Extract to C:\Apache24 (same as your local Windows)
+        Invoke-WebRequest -Uri $apacheUrl -OutFile "apache.zip"
+
         Expand-Archive -Force apache.zip -DestinationPath "C:\"
 
-        # Rename extracted folder to Apache24
         Rename-Item -Path "C:\Apache24-*" -NewName "Apache24"
 
-        # Verify
         Write-Host "Apache installed at C:\Apache24"
 
-        # Install Apache as a service
         Set-Location "C:\Apache24\bin"
         ./httpd.exe -k install
-
-        # Start Apache
         ./httpd.exe -k start
         Start-Sleep -Seconds 5
+
 
     # -------------------------------------------------------
     # 5. Deploy Vue App to Apache
