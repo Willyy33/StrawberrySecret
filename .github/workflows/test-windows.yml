@@ -55,13 +55,18 @@ jobs:
         New-Item -Path $htdocs -ItemType Directory -Force
         Copy-Item -Path ".\DessertShop\*" -Destination $htdocs -Recurse -Force
 
-    - name: Start Apache (foreground)
+    - name: Start Apache (console mode)
       shell: powershell
       run: |
         $apache_bin = "C:\tools\Apache24\bin\httpd.exe"
-        $conf_file = "C:\tools\Apache24\conf\httpd.conf"
-        Start-Process $apache_bin -ArgumentList "-f", $conf_file -DFOREGROUND -NoNewWindow -PassThru
-        Start-Sleep -Seconds 10
+        $conf_file  = "C:\tools\Apache24\conf\httpd.conf"
+
+        # Run Apache directly — console application mode
+        Start-Process $apache_bin -ArgumentList "-f", $conf_file -n -NoNewWindow -PassThru
+
+        # Give Apache time to start
+        Start-Sleep -Seconds 15
+
 
     # Check if the website is accessible
     - name: Wait for website
