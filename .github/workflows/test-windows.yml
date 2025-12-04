@@ -44,6 +44,20 @@ jobs:
         Start-Process "C:\tools\Apache24\bin\httpd.exe"
         Start-Sleep -Seconds 5
 
+    # Check if the website is accessible
+    - name: Test if website is up
+      shell: powershell
+      run: |
+        $url = "http://127.0.0.1/DessertShop/#/"
+        try {
+            $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10
+            Write-Host "Website is up! Status code:" $response.StatusCode
+        }
+        catch {
+            Write-Error "Website is not accessible at $url"
+            exit 1
+        }
+
     # Run Selenium Tests (Chrome)
     - name: Run Selenium tests
       run: python ./TestScript/selenium_test.py
