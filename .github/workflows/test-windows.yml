@@ -13,19 +13,29 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    # Step 2 — Install Firefox ESR 128 + Geckodriver 0.36.0
-    - name: Install Firefox ESR 128 and Geckodriver 0.36.0
+    # Fast install Firefox ESR + Geckodriver from ZIP
+    - name: Install Firefox ESR 128 + Geckodriver 0.36.0 (ZIP portable)
       shell: powershell
       run: |
         $firefoxVersion = "128.0esr"
         $geckoVersion = "0.36.0"
 
-        Write-Host "Downloading Firefox ESR $firefoxVersion..."
-        Invoke-WebRequest -Uri "https://ftp.mozilla.org/pub/firefox/releases/$firefoxVersion/win64/en-US/Firefox%20Setup%20$firefoxVersion.exe" -OutFile "firefox_installer.exe"
-        Start-Process -FilePath "firefox_installer.exe" -ArgumentList "/S" -Wait
+        Write-Host "Downloading portable Firefox ZIP..."
+        Invoke-WebRequest `
+          -Uri "https://ftp.mozilla.org/pub/firefox/releases/$firefoxVersion/win64/en-US/firefox-$firefoxVersion.zip" `
+          -OutFile "firefox.zip"
 
-        Write-Host "Installing Geckodriver $geckoVersion..."
-        Invoke-WebRequest -Uri "https://github.com/mozilla/geckodriver/releases/download/v$geckoVersion/geckodriver-v$geckoVersion-win64.zip" -OutFile "geckodriver.zip"
+        Write-Host "Extracting Firefox..."
+        Expand-Archive firefox.zip -DestinationPath "C:\tools\firefox"
+
+        # Add Firefox to PATH
+        echo "C:\tools\firefox\firefox" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+        Write-Host "Downloading Geckodriver..."
+        Invoke-WebRequest `
+          -Uri "https://github.com/mozilla/geckodriver/releases/download/v$geckoVersion/geckodriver-v$geckoVersion-win64.zip" `
+          -OutFile "geckodriver.zip"
+
         Expand-Archive geckodriver.zip -DestinationPath "C:\tools\gecko"
         echo "C:\tools\gecko" | Out-File -FilePath $env:GITHUB_PATH -Append
 
