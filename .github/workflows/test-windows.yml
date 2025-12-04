@@ -71,15 +71,23 @@ jobs:
         Start-Service -Name Apache
         Start-Sleep -Seconds 5
 
-    # -------------------------------------------------------
-    # 5. Deploy Vue App to Apache
-    # -------------------------------------------------------
-    - name: Deploy DessertShop to Apache
+    - name: Detect Real Apache htdocs
+      id: apachedocroot
       shell: powershell
       run: |
-        $dest = "C:\Apache24\htdocs\DessertShop"
-        New-Item -ItemType Directory -Force -Path $dest
-        Copy-Item -Recurse -Force ".\DessertShop\*" "$dest\"
+        $svc = Get-WmiObject Win32_Service -Filter "Name='Apache'"
+        $path = $svc.PathName -replace '"',''
+        $apacheRoot = Split-Path $path -Parent
+        $htdocs = Join-Path $apacheRoot "htdocs"
+        Write-Host "htdocs=$htdocs" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+    - name: Deploy DessertShop to Real Apache
+      shell: powershell
+      run: |
+        $htdocs = "${{ steps.apachedocroot.outputs.htdocs }}"
+        New-Item -ItemType Directory -Force -Path "$htdocs\DessertShop"
+        Copy-Item ".\DessertShop\*" "$htdocs\DessertShop" -Recurse -Force
+
 
     # -------------------------------------------------------
     # 6. Verify Apache is working
