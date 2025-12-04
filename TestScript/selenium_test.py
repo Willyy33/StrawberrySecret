@@ -22,7 +22,6 @@ class TestMenuCalculation(unittest.TestCase):
         # Use when running locally using Firefox and geckodriver executables        
         options = FirefoxOptions()
         
-
         # Setup browser size
         options.add_argument("--width=2560")
         options.add_argument("--height=1440")
@@ -30,15 +29,9 @@ class TestMenuCalculation(unittest.TestCase):
         options.add_argument("--no-sandbox")
         options.add_argument("--disable-dev-shm-usage")
 
-        # Correct Geckodriver path
-        gecko_dir = os.environ.get("GECKOWEBDRIVER", r"C:\SeleniumWebDrivers\GeckoDriver")
-        gecko_path = os.path.join(gecko_dir, "geckodriver.exe")
-
-        if not os.path.exists(gecko_path):
-            raise FileNotFoundError(f"Geckodriver executable not found: {gecko_path}")
-
+        # Invoke Firefox browser, maximize browser window
         try:
-            service = FirefoxService(executable_path=gecko_path)
+            service = FirefoxService()
             self.driver = webdriver.Firefox(service=service, options=options)
             self.driver.maximize_window()
         except WebDriverException as e:
