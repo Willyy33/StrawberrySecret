@@ -21,12 +21,7 @@ class TestMenuCalculation(unittest.TestCase):
         """Runs before EACH test method - special name"""
         # Use when running locally using Firefox and geckodriver executables        
         options = FirefoxOptions()
-
-        # Use preinstalled Geckodriver path (GitHub Actions)
-        gecko_path = os.environ.get(
-            "GECKOWEBDRIVER", 
-            r"C:\SeleniumWebDrivers\GeckoDriver\geckodriver.exe"
-        )
+        
 
         # Setup browser size
         options.add_argument("--width=2560")
@@ -35,7 +30,13 @@ class TestMenuCalculation(unittest.TestCase):
         options.add_argument("--no-sandbox")
         options.add_argument("--disable-dev-shm-usage")
 
-        # Invoke Firefox browser, maximize browser window
+        # Correct Geckodriver path
+        gecko_dir = os.environ.get("GECKOWEBDRIVER", r"C:\SeleniumWebDrivers\GeckoDriver")
+        gecko_path = os.path.join(gecko_dir, "geckodriver.exe")
+
+        if not os.path.exists(gecko_path):
+            raise FileNotFoundError(f"Geckodriver executable not found: {gecko_path}")
+
         try:
             service = FirefoxService(executable_path=gecko_path)
             self.driver = webdriver.Firefox(service=service, options=options)
