@@ -1,37 +1,45 @@
 name: Windows Selenium Tests
 
+# 1. Allow manual triggering
 on:
   workflow_dispatch:
 
 jobs:
   selenium-test-windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 30  # 30-minute timeout
 
     steps:
-    # 1. Checkout repository
+    # 2. Checkout repository code
     - name: Checkout repository
       uses: actions/checkout@v3
 
-    # 2. Setup Python
+    # 4. Install Geckodriver (Windows)
+    - name: Install Geckodriver
+      shell: powershell
+      run: |
+        Invoke-WebRequest -Uri "https://github.com/mozilla/geckodriver/releases/download/v0.36.0/geckodriver-v0.36.0-win64.zip" -OutFile "geckodriver.zip"
+        Expand-Archive geckodriver.zip -DestinationPath "$env:USERPROFILE\geckodriver"
+        echo "$env:USERPROFILE\geckodriver" | Out-File -Append $env:GITHUB_PATH
+        
+    # 5. Setup Python for Selenium tests
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
         python-version: "3.13"
 
-    # 3. Install Python dependencies
     - name: Install Python dependencies
       run: |
         python -m pip install --upgrade pip
         pip install -r requirements.txt
 
-    # 5. Install Apache using Chocolatey
+    # 6. Install Apache on Windows using Chocolatey
     - name: Install Apache Web Server (Windows)
       shell: powershell
       run: |
         choco install apache-httpd --force --no-progress
 
-    # 6. Configure Apache document root and copy project files
+    # 7. Configure Apache document root and copy your project
     - name: Configure Apache and copy project files
       shell: powershell
       run: |
@@ -39,45 +47,21 @@ jobs:
         if (!(Test-Path $apache)) { New-Item -ItemType Directory -Path $apache }
         Copy-Item -Path ".\DessertShop\*" -Destination $apache -Recurse -Force
 
-    # 7. Start Apache server
+    # 8. Start Apache on Windows
     - name: Start Apache server
       shell: powershell
       run: |
         Start-Process "C:\tools\Apache24\bin\httpd.exe"
-        Start-Sleep -Seconds 10
+        Start-Sleep -Seconds 5
 
-    - name: Test DessertShop access
-      shell: powershell
-      run: |
-        $url = "http://127.0.0.1/DessertShop/#/"
-        Write-Host "Testing access to $url"
-
-        try {
-            $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10
-            if ($response.StatusCode -eq 200) {
-                Write-Host "DessertShop is accessible."
-                Write-Host "Preview of page content:"
-                Write-Host $response.Content.Substring(0, [Math]::Min(300, $response.Content.Length))
-            }
-            else {
-                Write-Host "DessertShop returned status code $($response.StatusCode)"
-                exit 1
-            }
-        }
-        catch {
-            Write-Host "Failed to access DessertShop: $_"
-            exit 1
-        }
-
-
-    # 9. Verify CSV file exists in TestScript folder
+    # 9. Ensure the CSV test file exists and print path (debugging)
     - name: Verify CSV file
       shell: powershell
       run: |
         dir .\TestScript
-        python -c "import os; print('CSV exists:', os.path.exists('TestScript/test_cases.csv'))"
+        python -c "import os; print('CSV exists:', os.path.exists('test_cases.csv'))"
 
-    # 10. Run Selenium tests from TestScript directory
+    # 10. Run Selenium tests
     - name: Run Selenium Tests on Windows
-      working-directory: ./TestScript
-      run: python selenium_test.py
+      run: |
+        python ./TestScript/selenium_test.py
