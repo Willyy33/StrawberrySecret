@@ -7,7 +7,7 @@ jobs:
   selenium-test-windows:
     runs-on: windows-latest
     timeout-minutes: 30
-    
+
     steps:
     - name: Checkout repository
       uses: actions/checkout@v3
@@ -23,7 +23,7 @@ jobs:
       uses: actions/setup-python@v5
       with:
         python-version: "3.13"
-        
+
     - name: Install Python dependencies
       run: |
         python -m pip install --upgrade pip
@@ -40,54 +40,49 @@ jobs:
         $apachePath = Get-ChildItem -Path "C:\Users\runneradmin\AppData\Roaming" -Filter "Apache*" -Directory | Select-Object -First 1
         if ($apachePath) {
           echo "APACHE_ROOT=$($apachePath.FullName)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-          echo "Found Apache at: $($apachePath.FullName)"
+          Write-Output "Found Apache at: $($apachePath.FullName)"
         } else {
-          echo "Apache not found in expected location"
+          Write-Error "Apache not found in expected location"
           exit 1
         }
 
     - name: Configure Apache and copy project files
       shell: powershell
       run: |
-        # Stop Apache first if running
+        # Stop Apache if running
         Get-Process httpd -ErrorAction SilentlyContinue | Stop-Process -Force
         Start-Sleep -Seconds 2
-        
-        # Use the actual htdocs directory path
+
         $apacheHtdocs = Join-Path $env:APACHE_ROOT "htdocs"
-        echo "Using htdocs directory: $apacheHtdocs"
-        
-        # Ensure htdocs exists
+        Write-Output "Using htdocs directory: $apacheHtdocs"
+
         if (!(Test-Path $apacheHtdocs)) {
           New-Item -ItemType Directory -Path $apacheHtdocs -Force
         }
-        
+
         $projectPath = Join-Path $apacheHtdocs "DessertShop"
-        
         if (Test-Path $projectPath) {
           Remove-Item -Path $projectPath -Recurse -Force
         }
         New-Item -ItemType Directory -Path $projectPath -Force
-        
-        echo "Copying files from .\DessertShop to: $projectPath"
+
+        Write-Output "Copying files from .\DessertShop to: $projectPath"
         Copy-Item -Path ".\DessertShop\*" -Destination $projectPath -Recurse -Force
-        
-        # Verify files were copied
-        echo "Files copied successfully:"
+
+        # Verify files copied
+        Write-Output "Files copied successfully:"
         Get-ChildItem $projectPath
-        
-        # Update Apache configuration to allow directory access
+
+        # Update Apache configuration
         $confFile = Join-Path $env:APACHE_ROOT "conf\httpd.conf"
         $configAddition = @"
-
         # Configuration for DessertShop SPA
         <Directory "$($apacheHtdocs -replace '\\', '/')/DessertShop">
             Options Indexes FollowSymLinks
             AllowOverride None
             Require all granted
             DirectoryIndex index.html
-            
-            # Enable rewrite engine for SPA routing (if mod_rewrite is available)
+
             <IfModule mod_rewrite.c>
                 RewriteEngine On
                 RewriteBase /DessertShop/
@@ -98,14 +93,13 @@ jobs:
             </IfModule>
         </Directory>
         "@
-        
-        # Check if config already has our directory block
+
         $confContent = Get-Content $confFile -Raw
         if ($confContent -notmatch "DessertShop") {
           Add-Content -Path $confFile -Value $configAddition
-          echo "Apache configuration updated"
+          Write-Output "Apache configuration updated"
         }
-        
+
         echo "PROJECT_URL=http://localhost/DessertShop/#/" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
         echo "APACHE_HTDOCS=$apacheHtdocs" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
@@ -113,103 +107,72 @@ jobs:
       shell: powershell
       run: |
         $httpdExe = Join-Path $env:APACHE_ROOT "bin\httpd.exe"
-        
+
         # Kill any existing Apache processes
         Get-Process httpd -ErrorAction SilentlyContinue | Stop-Process -Force
         Start-Sleep -Seconds 3
-        
-        # Test Apache configuration syntax
-        echo "Testing Apache configuration..."
+
+        # Test configuration
+        Write-Output "Testing Apache configuration..."
         $testResult = & $httpdExe -t 2>&1
-        echo $testResult
-        
+        Write-Output $testResult
         if ($testResult -match "Syntax OK") {
-          echo "Configuration is valid"
+            Write-Output "Apache configuration is valid"
         } else {
-          echo "Configuration has errors!"
-          exit 1
+            Write-Error "Apache configuration has errors"
+            exit 1
         }
-        
+
         # Start Apache
-        echo "Starting Apache..."
+        Write-Output "Starting Apache..."
         Start-Process -FilePath $httpdExe -WindowStyle Hidden
-        Start-Sleep -Seconds 10
-        
-        # Verify Apache is running
+        Start-Sleep -Seconds 15
+
+        # Verify running
         $process = Get-Process httpd -ErrorAction SilentlyContinue
         if ($process) {
-          echo "Apache is running (PID: $($process.Id))"
+            Write-Output "Apache is running (PID: $($process.Id))"
         } else {
-          echo "Apache failed to start"
-          $errorLog = Join-Path $env:APACHE_ROOT "logs\error.log"
-          if (Test-Path $errorLog) {
-            echo "Error log contents:"
-            Get-Content $errorLog -Tail 20
-          }
-          exit 1
+            Write-Error "Apache failed to start"
+            $errorLog = Join-Path $env:APACHE_ROOT "logs\error.log"
+            if (Test-Path $errorLog) {
+                Write-Output "Last 20 lines of error log:"
+                Get-Content $errorLog -Tail 20
+            }
+            exit 1
         }
 
     - name: Test Apache connection
       shell: powershell
       run: |
-        echo "Testing Apache root..."
-        try {
-          $response = Invoke-WebRequest "http://localhost/" -UseBasicParsing -TimeoutSec 10
-          echo "Root is responding: $($response.StatusCode)"
-        } catch {
-          echo "Root failed: $_"
-        }
-        
-        echo "`nTesting DessertShop index.html (the actual app entry point)..."
+        Write-Output "Testing DessertShop app..."
         try {
           $response = Invoke-WebRequest "http://localhost/DessertShop/index.html" -UseBasicParsing -TimeoutSec 10
-          echo "✓ DessertShop is accessible: $($response.StatusCode)"
-          echo "Content preview:"
-          echo $response.Content.Substring(0, [Math]::Min(300, $response.Content.Length))
-          echo "`n✓ Application is ready at: http://localhost/DessertShop/#/"
+          Write-Output "✓ DessertShop accessible: $($response.StatusCode)"
         } catch {
-          echo "✗ DessertShop index.html failed: $_"
-          
-          echo "`nChecking Apache access log:"
-          $accessLog = Join-Path $env:APACHE_ROOT "logs\access.log"
-          if (Test-Path $accessLog) {
-            Get-Content $accessLog -Tail 10
-          }
-          
-          echo "`nChecking Apache error log:"
-          $errorLog = Join-Path $env:APACHE_ROOT "logs\error.log"
-          if (Test-Path $errorLog) {
-            Get-Content $errorLog -Tail 30
-          }
-          
-          echo "`nListing DessertShop files:"
-          $dessertPath = Join-Path $env:APACHE_HTDOCS "DessertShop"
-          if (Test-Path $dessertPath) {
-            Get-ChildItem $dessertPath -Recurse | Select-Object FullName
-          }
-          
+          Write-Error "✗ DessertShop index.html failed: $_"
           exit 1
         }
 
     - name: Verify CSV file
       shell: powershell
       run: |
-        echo "=== TestScript directory ==="
+        Write-Output "=== TestScript directory ==="
         Get-ChildItem .\TestScript
-        echo "`n=== Root directory ==="
+        Write-Output "`n=== Root directory ==="
         Get-ChildItem .
-        echo "`n=== CSV file check ==="
+        Write-Output "`n=== CSV file check ==="
         python -c "import os; print('CSV exists:', os.path.exists('test_cases.csv'))"
 
     - name: Debug Apache files
       shell: powershell
       run: |
         $projectPath = Join-Path $env:APACHE_HTDOCS "DessertShop"
-        echo "Files in Apache DessertShop directory:"
+        Write-Output "Files in Apache DessertShop directory:"
         if (Test-Path $projectPath) {
           Get-ChildItem $projectPath -Recurse | Select-Object FullName
         } else {
-          echo "Project path does not exist: $projectPath"
+          Write-Error "Project path does not exist: $projectPath"
         }
 
     - name: Run Selenium Tests on Windows
@@ -220,4 +183,6 @@ jobs:
       if: always()
       shell: powershell
       run: |
+        Write-Output "Stopping Apache..."
         Get-Process httpd -ErrorAction SilentlyContinue | Stop-Process -Force
+        Write-Output "Apache stopped"
