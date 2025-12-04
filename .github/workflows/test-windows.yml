@@ -16,7 +16,7 @@ jobs:
       uses: actions/checkout@v4
 
     # -------------------------------
-    # 2. Install Geckodriver 0.36.0
+    # 2. Install Geckodriver
     # -------------------------------
     - name: Install Geckodriver 0.36.0
       shell: powershell
@@ -40,37 +40,38 @@ jobs:
         pip install -r requirements.txt
 
     # -------------------------------
-    # 4. Install Apache via Chocolatey
+    # 4. Deploy DessertShop to existing Apache
     # -------------------------------
-    - name: Install Apache
+    - name: Deploy DessertShop
       shell: powershell
       run: |
-        Stop-Service -Name W3SVC -ErrorAction SilentlyContinue
+        $apacheBin = "C:\Program Files\Apache Group\Apache2\bin\httpd.exe"
+        $htdocs = "C:\Program Files\Apache Group\Apache2\htdocs"
 
-        choco install apache-httpd --params '"/installLocation:C:\tools /port:80"' -y --force
+        # Ensure htdocs exists
+        if (-not (Test-Path $htdocs)) {
+          New-Item -ItemType Directory -Path $htdocs -Force
+        }
 
-    # -------------------------------
-    # 5. Deploy DessertShop
-    # -------------------------------
-    - name: Deploy DessertShop to Apache
-      shell: powershell
-      run: |
-        $htdocs = "C:\tools\htdocs"
+        # Copy website files
         New-Item -ItemType Directory -Force -Path "$htdocs\DessertShop"
         Copy-Item ".\DessertShop\*" "$htdocs\DessertShop" -Recurse -Force
 
+        Write-Host "Website files deployed to $htdocs\DessertShop"
+
     # -------------------------------
-    # 6. Start Apache manually
+    # 5. Start the pre-installed Apache
     # -------------------------------
-    - name: Start Apache manually
+    - name: Start Apache
       shell: powershell
       run: |
-        Write-Host "Starting Apache manually..."
-        Start-Process -FilePath "C:\tools\bin\httpd.exe" -ArgumentList "-f C:\tools\conf\httpd.conf -k start"
+        $apacheBin = "C:\Program Files\Apache Group\Apache2\bin\httpd.exe"
+        Write-Host "Starting existing Apache..."
+        Start-Process -FilePath $apacheBin -ArgumentList "-k start"
         Start-Sleep -Seconds 5
 
     # -------------------------------
-    # 7. Verify Apache Deployment
+    # 6. Verify Apache is serving
     # -------------------------------
     - name: Verify Apache Deployment
       shell: powershell
@@ -85,7 +86,7 @@ jobs:
         }
 
     # -------------------------------
-    # 8. Check CSV
+    # 7. Check CSV
     # -------------------------------
     - name: Check test_cases.csv exists
       shell: powershell
@@ -96,7 +97,7 @@ jobs:
         EOF
 
     # -------------------------------
-    # 9. Run Selenium Tests
+    # 8. Run Selenium Tests
     # -------------------------------
     - name: Run Selenium Tests
       shell: powershell
@@ -104,10 +105,12 @@ jobs:
         python ./TestScript/selenium_test.py
 
     # -------------------------------
-    # 10. Stop Apache (cleanup)
+    # 9. Stop Apache
     # -------------------------------
     - name: Stop Apache
       if: always()
       shell: powershell
       run: |
-        Get-Process httpd -ErrorAction SilentlyContinue | Stop-Process -Force
+        Write-Host "Stopping Apache..."
+        $apacheBin = "C:\Program Files\Apache Group\Apache2\bin\httpd.exe"
+        Start-Process -FilePath $apacheBin -ArgumentList "-k stop"
