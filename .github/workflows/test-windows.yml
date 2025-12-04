@@ -17,9 +17,9 @@ jobs:
       shell: powershell
       run: |
         # Install Firefox
-        choco install firefox --yes --force
+        choco install firefox --yes --force --no-progress
         # Install matching GeckoDriver
-        choco install geckodriver --yes --force
+        choco install geckodriver --yes --force --no-progress
         
         # Optional: check installed versions
         $firefox_path = "${env:ProgramFiles}\Mozilla Firefox\firefox.exe"
@@ -55,12 +55,13 @@ jobs:
         New-Item -Path $htdocs -ItemType Directory -Force
         Copy-Item -Path ".\DessertShop\*" -Destination $htdocs -Recurse -Force
 
-    # Start Apache in the foreground
     - name: Start Apache (foreground)
       shell: powershell
       run: |
-        Start-Process "C:\tools\Apache24\bin\httpd.exe" -ArgumentList "-k", "start" -NoNewWindow -PassThru
-        Start-Sleep -Seconds 10  # give time to start
+        $apache_bin = "C:\tools\Apache24\bin\httpd.exe"
+        $conf_file = "C:\tools\Apache24\conf\httpd.conf"
+        Start-Process $apache_bin -ArgumentList "-f", $conf_file -DFOREGROUND -NoNewWindow -PassThru
+        Start-Sleep -Seconds 10
 
     # Check if the website is accessible
     - name: Wait for website
