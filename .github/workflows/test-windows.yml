@@ -9,16 +9,61 @@ jobs:
     timeout-minutes: 30
     
     steps:
+    # -------------------------------
+    # 1. Checkout repository
+    # -------------------------------
     - name: Checkout repository
       uses: actions/checkout@v4
 
-    - name: Install Geckodriver
+    # -------------------------------
+    # 2. Install Firefox ESR 128
+    # -------------------------------
+    - name: Install Firefox ESR 128
       shell: powershell
       run: |
-        Invoke-WebRequest -Uri "https://github.com/mozilla/geckodriver/releases/download/v0.36.0/geckodriver-v0.36.0-win64.zip" -OutFile "geckodriver.zip"
+        $FIREFOX_VERSION = "128.0esr"
+        $downloadUrl = "https://ftp.mozilla.org/pub/firefox/releases/$FIREFOX_VERSION/win64/en-US/Firefox%20Setup%20$FIREFOX_VERSION.exe"
+
+        Write-Host "Downloading Firefox ESR $FIREFOX_VERSION..."
+        Invoke-WebRequest -Uri $downloadUrl -OutFile "firefox_installer.exe"
+
+        Write-Host "Installing Firefox ESR silently..."
+        Start-Process -FilePath ".\firefox_installer.exe" -ArgumentList "/S" -Wait
+
+        # Add Firefox to PATH
+        $firefoxPath = "C:\Program Files\Mozilla Firefox"
+        if (Test-Path "$firefoxPath\firefox.exe") {
+            echo "$firefoxPath" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+        } else {
+            Write-Error "Firefox failed to install!"
+        }
+
+    # -------------------------------
+    # 3. Install Geckodriver 0.36.0
+    # -------------------------------
+    - name: Install Geckodriver 0.36.0
+      shell: powershell
+      run: |
+        $GECKO_VERSION = "0.36.0"
+        Invoke-WebRequest -Uri "https://github.com/mozilla/geckodriver/releases/download/v$GECKO_VERSION/geckodriver-v$GECKO_VERSION-win64.zip" -OutFile "geckodriver.zip"
         Expand-Archive geckodriver.zip -DestinationPath "$env:USERPROFILE\geckodriver"
         echo "$env:USERPROFILE\geckodriver" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
+    # -------------------------------
+    # 4. Verify Browser + Driver
+    # -------------------------------
+    - name: Verify Firefox and Geckodriver Version
+      shell: powershell
+      run: |
+        Write-Host "Firefox Version:"
+        & "C:\Program Files\Mozilla Firefox\firefox.exe" --version
+        
+        Write-Host "`nGeckodriver Version:"
+        geckodriver --version
+
+    # -------------------------------
+    # 5. Setup Python
+    # -------------------------------
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
@@ -31,58 +76,50 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements.txt
 
-    # Install Apache and PHP (ThreadSafe is required for Apache integration)
-    - name: Install Apache and PHP
-      run: |
-        choco install apache-httpd --force --no-progress
-        choco install php --package-parameters '"/ThreadSafe /InstallDir:C:\tools\php"' --force --no-progress
-
-    # Configure Apache to load the PHP module
-    - name: Configure Apache with PHP
+    # -------------------------------
+    # 6. Install Apache
+    # -------------------------------
+    - name: Install Apache Web Server
       shell: powershell
       run: |
-        # Chocolatey installs to C:\tools\Apache24 by default
-        $apacheBase = "C:\tools\Apache24"
-        $apacheConf = "$apacheBase\conf\httpd.conf"
-        $phpDir = "C:/tools/php"
-        
-        # Append PHP config to httpd.conf
-        $phpConfig = @"
-        
-        LoadModule php_module "$phpDir/php8apache2_4.dll"
-        AddHandler application/x-httpd-php .php
-        PHPIniDir "$phpDir"
-        "@
-        
-        Add-Content -Path $apacheConf -Value $phpConfig
-        
-        # Set DirectoryIndex to prioritize index.php
-        (Get-Content $apacheConf) -replace 'DirectoryIndex index.html', 'DirectoryIndex index.php index.html' | Set-Content $apacheConf
+        Stop-Service -Name w3svc -ErrorAction SilentlyContinue
 
-    # Deploy App to Apache Web Root (C:\tools\Apache24\htdocs)
-    - name: Deploy Application
+        choco install apache-httpd --params "/installLocation:C:\Apache24" -y --force
+        
+        # Start Apache
+        & "C:\Apache24\bin\httpd.exe" -k start -n "Apache2.4"
+        Start-Sleep -Seconds 5
+
+    # -------------------------------
+    # 7. Deploy Vue App to Apache
+    # -------------------------------
+    - name: Deploy DessertShop to Apache
       shell: powershell
       run: |
-        $dest = "C:\tools\Apache24\htdocs\DessertShop"
+        $dest = "C:\Apache24\htdocs\DessertShop"
         New-Item -ItemType Directory -Force -Path $dest
         Copy-Item -Recurse -Force ".\DessertShop\*" "$dest\"
 
-    # Restart Apache to apply changes and verify
-    - name: Start Apache
+    # -------------------------------
+    # 8. Verify Apache Deployment
+    # -------------------------------
+    - name: Verify Apache is Serving DessertShop
       shell: powershell
       run: |
-        # Service is installed by choco, restart to pick up config
-        Restart-Service -Name "Apache2.4" -Force
-        Start-Sleep -Seconds 5
-        
-        # Verify server is reachable
+        Write-Host "Listing Apache folder:"
+        Get-ChildItem "C:\Apache24\htdocs\DessertShop"
+
+        Write-Host "`nChecking URL http://localhost/DessertShop/ ..."
         try {
-            $response = Invoke-WebRequest -Uri "http://localhost/DessertShop/" -UseBasicParsing
-            Write-Host "Apache is up. Status: $($response.StatusCode)"
+            $r = Invoke-WebRequest -Uri "http://localhost/DessertShop/" -UseBasicParsing
+            Write-Host "Apache is running. Status code: $($r.StatusCode)"
         } catch {
-            Write-Error "Failed to reach Apache"
+            Write-Error "ERROR: Apache did not serve DessertShop"
         }
 
+    # -------------------------------
+    # 9. Debug CSV Exists
+    # -------------------------------
     - name: Verify CSV file
       shell: powershell
       run: |
@@ -90,14 +127,24 @@ jobs:
         Get-ChildItem .\TestScript
         echo "`n=== Root directory ==="
         Get-ChildItem .
-        echo "`n=== CSV file check ==="
-        python -c "import os; print('CSV exists:', os.path.exists('test_cases.csv'))"
+        echo "`n=== CSV file exists? ==="
+        python - <<EOF
+        import os
+        print("CSV exists:", os.path.exists("test_cases.csv"))
+        EOF
 
-    - name: Run Selenium Tests on Windows
+    # -------------------------------
+    # 10. Run Selenium Tests
+    # -------------------------------
+    - name: Run Selenium Tests
+      shell: powershell
       run: |
         python ./TestScript/selenium_test.py
 
-    - name: Stop Apache (cleanup)
+    # -------------------------------
+    # 11. Cleanup Apache
+    # -------------------------------
+    - name: Stop Apache
       if: always()
       shell: powershell
       run: |
