@@ -60,6 +60,15 @@ jobs:
         Start-Process -FilePath $httpdExe
         Start-Sleep -Seconds 10
 
+    - name: List all directories on Windows runner
+      shell: powershell
+      run: |
+        Write-Host "Listing root directories:"
+        Get-ChildItem -Path C:\ -Force
+        Write-Host "Listing user profile directories:"
+        Get-ChildItem -Path $env:USERPROFILE -Force
+
+
     # 7. Verify DessertShop is accessible
     - name: Test DessertShop access
       shell: powershell
