@@ -1,4 +1,4 @@
-import pytest
+import unittest
 import time
 import shutil
 import csv
@@ -18,15 +18,9 @@ from selenium.common.exceptions import (
 
 class TestMenuCalculation:
     @classmethod
-    def setUp(cls):
+    def setUp(self):
         """Runs before EACH test method - special name"""
-        # Use when running locally using Firefox and geckodriver executables
-        # Screenshot Folder Reset
-        cls.scr_dir = "screenshots"
-        if os.path.exists(cls.scr_dir):
-            shutil.rmtree(cls.scr_dir)
-        os.makedirs(cls.scr_dir, exist_ok=True)
-        
+        # Use when running locally using Firefox and geckodriver executables        
         options = FirefoxOptions()
 
         # Setup browser size
