@@ -33,7 +33,7 @@ jobs:
     - name: Configure Apache web root
       shell: powershell
       run: |
-        $htdocs = "C:\tools\Apache24\htdocs\DessertShop"
+        $htdocs = "C:\tools\Apache24\htdocs"
         New-Item -Path $htdocs -ItemType Directory -Force
         Copy-Item -Path ".\DessertShop\*" -Destination $htdocs -Recurse -Force
 
@@ -45,18 +45,27 @@ jobs:
         Start-Sleep -Seconds 5
 
     # Check if the website is accessible
-    - name: Test if website is up
+    - name: Wait for website
       shell: powershell
       run: |
-        $url = "http://127.0.0.1/DessertShop/#/"
-        try {
-            $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10
-            Write-Host "Website is up! Status code:" $response.StatusCode
+        $url = "http://127.0.0.1/DessertShop/"  # remove fragment
+        $maxRetries = 10
+        $waitSec = 3
+        $i = 0
+        while ($i -lt $maxRetries) {
+            try {
+                $resp = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 5
+                if ($resp.StatusCode -eq 200) {
+                    Write-Host "Website is ready!"
+                    exit 0
+                }
+            } catch {}
+            Write-Host "Waiting for website... retry $($i+1)"
+            Start-Sleep -Seconds $waitSec
+            $i++
         }
-        catch {
-            Write-Error "Website is not accessible at $url"
-            exit 1
-        }
+        Write-Error "Website did not become ready after $($maxRetries*$waitSec) seconds"
+        exit 1
 
     # Run Selenium Tests (Chrome)
     - name: Run Selenium tests
