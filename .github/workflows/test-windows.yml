@@ -67,14 +67,12 @@ jobs:
         # Give Apache time to start
         Start-Sleep -Seconds 15
 
-
-
     # Check if the website is accessible
     - name: Wait for website
       shell: powershell
       run: |
-        $url = "http://127.0.0.1/DessertShop/"  # adjusted to match htdocs root
-        $maxRetries = 15
+        $url = "http://127.0.0.1/DessertShop/#/"  # adjusted to match htdocs root
+        $maxRetries = 10
         $waitSec = 3
         $i = 0
         while ($i -lt $maxRetries) {
