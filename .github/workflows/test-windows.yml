@@ -1,24 +1,27 @@
 name: Windows Selenium Tests
 
+# 1. Allow manual triggering
 on:
   workflow_dispatch:
 
 jobs:
   selenium-test-windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 30  # 30-minute timeout
 
     steps:
+    # 2. Checkout repository code
     - name: Checkout repository
       uses: actions/checkout@v3
 
+    # 4. Install Geckodriver (Windows)
     - name: Install Geckodriver
       shell: powershell
       run: |
         Invoke-WebRequest -Uri "https://github.com/mozilla/geckodriver/releases/download/v0.36.0/geckodriver-v0.36.0-win64.zip" -OutFile "geckodriver.zip"
         Expand-Archive geckodriver.zip -DestinationPath "$env:USERPROFILE\geckodriver"
-        echo "$env:USERPROFILE\geckodriver" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-
+        echo "$env:USERPROFILE\geckodriver" | Out-File -Append $env:GITHUB_PATH
+    # 5. Setup Python for Selenium tests
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
@@ -28,161 +31,34 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         pip install -r requirements.txt
-
+    # 6. Install Apache on Windows using Chocolatey
     - name: Install Apache Web Server (Windows)
       shell: powershell
       run: |
         choco install apache-httpd --force --no-progress
-
-    - name: Find Apache installation path
-      shell: powershell
-      run: |
-        $apachePath = Get-ChildItem -Path "C:\Users\runneradmin\AppData\Roaming" -Filter "Apache*" -Directory | Select-Object -First 1
-        if ($apachePath) {
-          echo "APACHE_ROOT=$($apachePath.FullName)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-          Write-Output "Found Apache at: $($apachePath.FullName)"
-        } else {
-          Write-Error "Apache not found in expected location"
-          exit 1
-        }
-
+    # 7. Configure Apache document root and copy your project
     - name: Configure Apache and copy project files
       shell: powershell
       run: |
-        # Stop Apache if running
-        Get-Process httpd -ErrorAction SilentlyContinue | Stop-Process -Force
-        Start-Sleep -Seconds 2
-
-        $apacheHtdocs = Join-Path $env:APACHE_ROOT "htdocs"
-        Write-Output "Using htdocs directory: $apacheHtdocs"
-
-        if (!(Test-Path $apacheHtdocs)) {
-          New-Item -ItemType Directory -Path $apacheHtdocs -Force
-        }
-
-        $projectPath = Join-Path $apacheHtdocs "DessertShop"
-        if (Test-Path $projectPath) {
-          Remove-Item -Path $projectPath -Recurse -Force
-        }
-        New-Item -ItemType Directory -Path $projectPath -Force
-
-        Write-Output "Copying files from .\DessertShop to: $projectPath"
-        Copy-Item -Path ".\DessertShop\*" -Destination $projectPath -Recurse -Force
-
-        # Verify files copied
-        Write-Output "Files copied successfully:"
-        Get-ChildItem $projectPath
-
-        # Update Apache configuration
-        $confFile = Join-Path $env:APACHE_ROOT "conf\httpd.conf"
-        $configAddition = @"
-        # Configuration for DessertShop SPA
-        <Directory "$($apacheHtdocs -replace '\\', '/')/DessertShop">
-            Options Indexes FollowSymLinks
-            AllowOverride None
-            Require all granted
-            DirectoryIndex index.html
-
-            <IfModule mod_rewrite.c>
-                RewriteEngine On
-                RewriteBase /DessertShop/
-                RewriteRule ^index\.html$ - [L]
-                RewriteCond %{REQUEST_FILENAME} !-f
-                RewriteCond %{REQUEST_FILENAME} !-d
-                RewriteRule . /DessertShop/index.html [L]
-            </IfModule>
-        </Directory>
-        "@
-
-        $confContent = Get-Content $confFile -Raw
-        if ($confContent -notmatch "DessertShop") {
-          Add-Content -Path $confFile -Value $configAddition
-          Write-Output "Apache configuration updated"
-        }
-
-        echo "PROJECT_URL=http://localhost/DessertShop/#/" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-        echo "APACHE_HTDOCS=$apacheHtdocs" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-
+        $apache = "C:\tools\Apache24\htdocs\DessertShop"
+        if (!(Test-Path $apache)) { New-Item -ItemType Directory -Path $apache }
+        Copy-Item -Path ".\DessertShop\*" -Destination $apache -Recurse -Force
+    # 8. Start Apache on Windows
     - name: Start Apache server
       shell: powershell
       run: |
-        $httpdExe = Join-Path $env:APACHE_ROOT "bin\httpd.exe"
-
-        # Kill any existing Apache processes
-        Get-Process httpd -ErrorAction SilentlyContinue | Stop-Process -Force
-        Start-Sleep -Seconds 3
-
-        # Test configuration
-        Write-Output "Testing Apache configuration..."
-        $testResult = & $httpdExe -t 2>&1
-        Write-Output $testResult
-        if ($testResult -match "Syntax OK") {
-            Write-Output "Apache configuration is valid"
-        } else {
-            Write-Error "Apache configuration has errors"
-            exit 1
-        }
-
-        # Start Apache
-        Write-Output "Starting Apache..."
-        Start-Process -FilePath $httpdExe -WindowStyle Hidden
-        Start-Sleep -Seconds 15
-
-        # Verify running
-        $process = Get-Process httpd -ErrorAction SilentlyContinue
-        if ($process) {
-            Write-Output "Apache is running (PID: $($process.Id))"
-        } else {
-            Write-Error "Apache failed to start"
-            $errorLog = Join-Path $env:APACHE_ROOT "logs\error.log"
-            if (Test-Path $errorLog) {
-                Write-Output "Last 20 lines of error log:"
-                Get-Content $errorLog -Tail 20
-            }
-            exit 1
-        }
-
-    - name: Test Apache connection
-      shell: powershell
-      run: |
-        Write-Output "Testing DessertShop app..."
-        try {
-          $response = Invoke-WebRequest "http://localhost/DessertShop/index.html" -UseBasicParsing -TimeoutSec 10
-          Write-Output "✓ DessertShop accessible: $($response.StatusCode)"
-        } catch {
-          Write-Error "✗ DessertShop index.html failed: $_"
-          exit 1
-        }
-
+        Start-Process "C:\tools\Apache24\bin\httpd.exe"
+        Start-Sleep -Seconds 5
+    # 9. Ensure the CSV test file exists and print path (debugging)
     - name: Verify CSV file
       shell: powershell
       run: |
-        Write-Output "=== TestScript directory ==="
-        Get-ChildItem .\TestScript
-        Write-Output "`n=== Root directory ==="
-        Get-ChildItem .
-        Write-Output "`n=== CSV file check ==="
+        dir .\TestScript
+        dir .
         python -c "import os; print('CSV exists:', os.path.exists('test_cases.csv'))"
 
-    - name: Debug Apache files
-      shell: powershell
-      run: |
-        $projectPath = Join-Path $env:APACHE_HTDOCS "DessertShop"
-        Write-Output "Files in Apache DessertShop directory:"
-        if (Test-Path $projectPath) {
-          Get-ChildItem $projectPath -Recurse | Select-Object FullName
-        } else {
-          Write-Error "Project path does not exist: $projectPath"
-        }
-
+    # 10. Run Selenium tests
     - name: Run Selenium Tests on Windows
       run: |
         python ./TestScript/selenium_test.py
-
-    - name: Stop Apache (cleanup)
-      if: always()
-      shell: powershell
-      run: |
-        Write-Output "Stopping Apache..."
-        Get-Process httpd -ErrorAction SilentlyContinue | Stop-Process -Force
-        Write-Output "Apache stopped"
+        
