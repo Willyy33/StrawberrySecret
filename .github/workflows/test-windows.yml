@@ -13,11 +13,10 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    # Fast install Firefox ESR + Geckodriver from ZIP
-    - name: Install Firefox ESR 128 + Geckodriver 0.36.0 (ZIP portable)
+    - name: Install Firefox 128.0 + Geckodriver 0.36.0 (FAST ZIP)
       shell: powershell
       run: |
-        $firefoxVersion = "128.0esr"
+        $firefoxVersion = "128.0"
         $geckoVersion = "0.36.0"
 
         Write-Host "Downloading portable Firefox ZIP..."
@@ -28,7 +27,6 @@ jobs:
         Write-Host "Extracting Firefox..."
         Expand-Archive firefox.zip -DestinationPath "C:\tools\firefox"
 
-        # Add Firefox to PATH
         echo "C:\tools\firefox\firefox" | Out-File -FilePath $env:GITHUB_PATH -Append
 
         Write-Host "Downloading Geckodriver..."
@@ -38,6 +36,7 @@ jobs:
 
         Expand-Archive geckodriver.zip -DestinationPath "C:\tools\gecko"
         echo "C:\tools\gecko" | Out-File -FilePath $env:GITHUB_PATH -Append
+
 
     # Step 3 — Verify Installation
     - name: Verify Firefox + Geckodriver
