@@ -39,29 +39,30 @@ jobs:
         pip install --upgrade pip
         pip install -r requirements.txt
 
-    # -------------------------------------------------------
-    # 4. Install Apache from Apache Lounge
-    # -------------------------------------------------------
-    - name: Install Apache (Apache Lounge)
+    # -------------------------------
+    # Install Apache the GitHub way
+    # -------------------------------
+    - name: Install Apache Web Server (Chocolatey)
       shell: powershell
       run: |
-        Write-Host "Downloading Apache Lounge (Apache HTTPD)..."
+        # Stop IIS (default Windows server)
+        Stop-Service -Name W3SVC -ErrorAction SilentlyContinue
 
-        $apacheZip = "httpd-2.4.62-win64-VS17.zip"
-        $apacheUrl = "https://www.apachelounge.com/download/VS17/binaries/$apacheZip"
+        # Install Apache from Chocolatey (GitHub recommended method)
+        choco install apache-httpd --params '"/installLocation:C:\tools /port:80"' -y --force
 
-        Invoke-WebRequest -Uri $apacheUrl -OutFile "apache.zip"
-
-        Expand-Archive -Force apache.zip -DestinationPath "C:\"
-
-        Rename-Item -Path "C:\Apache24-*" -NewName "Apache24"
-
-        Write-Host "Apache installed at C:\Apache24"
-
-        Set-Location "C:\Apache24\bin"
-        ./httpd.exe -k install
-        ./httpd.exe -k start
+        # Start Apache
+        Start-Service Apache
         Start-Sleep -Seconds 5
+
+        # Confirm it is running
+        try {
+            $r = Invoke-WebRequest -Uri "http://localhost" -UseBasicParsing
+            Write-Host "Apache is running. Status code: $($r.StatusCode)"
+        } catch {
+            Write-Error "Apache did NOT start correctly!"
+        }
+
 
 
     # -------------------------------------------------------
