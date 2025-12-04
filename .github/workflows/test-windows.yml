@@ -72,7 +72,7 @@ jobs:
     - name: Wait for website
       shell: powershell
       run: |
-        $url = "http://localhost/DessertShop/"  # adjusted to match htdocs root
+        $url = "http://127.0.0.1/DessertShop/"  # adjusted to match htdocs root
         $maxRetries = 10
         $waitSec = 3
         $i = 0
