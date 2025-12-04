@@ -1,67 +1,90 @@
 name: Windows Selenium Tests
 
-# 1. Allow manual triggering
 on:
   workflow_dispatch:
 
 jobs:
-  selenium-test-windows:
+  selenium-test:
     runs-on: windows-latest
-    timeout-minutes: 30  # 30-minute timeout
+    timeout-minutes: 30
 
     steps:
-    # 2. Checkout repository code
-    - name: Checkout repository
-      uses: actions/checkout@v3
+    # Step 1 — Checkout Repository
+    - name: Checkout code
+      uses: actions/checkout@v4
 
-    # 4. Install Geckodriver (Windows)
-    - name: Install Geckodriver
+    # Step 2 — Install Firefox ESR 128 + Geckodriver 0.36.0
+    - name: Install Firefox ESR 128 and Geckodriver 0.36.0
       shell: powershell
       run: |
-        Invoke-WebRequest -Uri "https://github.com/mozilla/geckodriver/releases/download/v0.36.0/geckodriver-v0.36.0-win64.zip" -OutFile "geckodriver.zip"
-        Expand-Archive geckodriver.zip -DestinationPath "$env:USERPROFILE\geckodriver"
-        echo "$env:USERPROFILE\geckodriver" | Out-File -Append $env:GITHUB_PATH
-        
-    # 5. Setup Python for Selenium tests
-    - name: Setup Python
-      uses: actions/setup-python@v5
+        $firefoxVersion = "128.0esr"
+        $geckoVersion = "0.36.0"
+
+        Write-Host "Downloading Firefox ESR $firefoxVersion..."
+        Invoke-WebRequest -Uri "https://ftp.mozilla.org/pub/firefox/releases/$firefoxVersion/win64/en-US/Firefox%20Setup%20$firefoxVersion.exe" -OutFile "firefox_installer.exe"
+        Start-Process -FilePath "firefox_installer.exe" -ArgumentList "/S" -Wait
+
+        Write-Host "Installing Geckodriver $geckoVersion..."
+        Invoke-WebRequest -Uri "https://github.com/mozilla/geckodriver/releases/download/v$geckoVersion/geckodriver-v$geckoVersion-win64.zip" -OutFile "geckodriver.zip"
+        Expand-Archive geckodriver.zip -DestinationPath "C:\tools\gecko"
+        echo "C:\tools\gecko" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+    # Step 3 — Verify Installation
+    - name: Verify Firefox + Geckodriver
+      shell: powershell
+      run: |
+        firefox --version
+        geckodriver --version
+
+    # Step 4 — Setup Python
+    - name: Set up Python
+      uses: actions/setup-python@v6
       with:
         python-version: "3.13"
+        cache: "pip"
+        cache-dependency-path: "requirements.txt"
 
-    - name: Install Python dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
+    # Step 5 — Install Dependencies
+    - name: Install dependencies
+      run: python -m pip install -r requirements.txt
 
-    # 6. Install Apache on Windows using Chocolatey
-    - name: Install Apache Web Server (Windows)
+    # Step 6 — Install Apache + PHP for Windows
+    - name: Setup Apache + PHP
       shell: powershell
       run: |
-        choco install apache-httpd --force --no-progress
+        Write-Host "Downloading Apache 2.4..."
+        Invoke-WebRequest -Uri "https://www.apachelounge.com/download/VC17/binaries/httpd-2.4.55-win64-VS17.zip" -OutFile "apache.zip"
+        Expand-Archive apache.zip -DestinationPath "C:\Apache24"
 
-    # 7. Configure Apache document root and copy your project
-    - name: Configure Apache and copy project files
+        Write-Host "Downloading PHP 8.2..."
+        Invoke-WebRequest -Uri "https://windows.php.net/downloads/releases/php-8.2.12-Win32-vs16-x64.zip" -OutFile "php.zip"
+        Expand-Archive php.zip -DestinationPath "C:\php"
+
+        # Add PHP to PATH
+        echo "C:\php" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+        # Copy sample PHP config
+        Copy-Item "C:\php\php.ini-development" "C:\php\php.ini"
+
+        # Enable PHP in Apache
+        Add-Content "C:\Apache24\conf\httpd.conf" 'LoadModule php_module "C:/php/php8apache2_4.dll"'
+        Add-Content "C:\Apache24\conf\httpd.conf" 'AddHandler application/x-httpd-php .php'
+        Add-Content "C:\Apache24\conf\httpd.conf" 'PHPIniDir "C:/php"'
+
+    # Step 7 — Deploy Website
+    - name: Deploy Dessert Shop Website
       shell: powershell
       run: |
-        $apache = "C:\tools\Apache24\htdocs\DessertShop"
-        if (!(Test-Path $apache)) { New-Item -ItemType Directory -Path $apache }
-        Copy-Item -Path ".\DessertShop\*" -Destination $apache -Recurse -Force
+        New-Item -ItemType Directory -Force -Path "C:\Apache24\htdocs\DessertShop" | Out-Null
+        Copy-Item -Path ".\DessertShop\*" -Destination "C:\Apache24\htdocs\DessertShop" -Recurse -Force
 
-    # 8. Start Apache on Windows
-    - name: Start Apache server
+    # Step 8 — Start Apache Server
+    - name: Start Apache
       shell: powershell
       run: |
-        Start-Process "C:\tools\Apache24\bin\httpd.exe"
+        Start-Process -FilePath "C:\Apache24\bin\httpd.exe"
         Start-Sleep -Seconds 5
 
-    # 9. Ensure the CSV test file exists and print path (debugging)
-    - name: Verify CSV file
-      shell: powershell
-      run: |
-        dir .\TestScript
-        python -c "import os; print('CSV exists:', os.path.exists('test_cases.csv'))"
-
-    # 10. Run Selenium tests
-    - name: Run Selenium Tests on Windows
-      run: |
-        python ./TestScript/selenium_test.py
+    # Step 9 — Run Selenium Tests
+    - name: Run Selenium tests
+      run: python ./TestScript/selenium_test.py
