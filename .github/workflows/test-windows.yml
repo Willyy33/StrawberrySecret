@@ -25,13 +25,13 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements.txt
 
-    # 4. Install Apache using Chocolatey
+    # 5. Install Apache using Chocolatey
     - name: Install Apache Web Server (Windows)
       shell: powershell
       run: |
         choco install apache-httpd --force --no-progress
 
-    # 5. Configure Apache document root and copy project files
+    # 6. Configure Apache document root and copy project files
     - name: Configure Apache and copy project files
       shell: powershell
       run: |
@@ -39,23 +39,42 @@ jobs:
         if (!(Test-Path $apache)) { New-Item -ItemType Directory -Path $apache }
         Copy-Item -Path ".\DessertShop\*" -Destination $apache -Recurse -Force
 
-    # 6. Start Apache
+    # 7. Start Apache server
     - name: Start Apache server
       shell: powershell
       run: |
         Start-Process "C:\tools\Apache24\bin\httpd.exe"
         Start-Sleep -Seconds 10
 
-    # 7. Verify CSV file (debug)
+    # 8. Verify DessertShop is accessible
+    - name: Test DessertShop access
+      shell: powershell
+      run: |
+        $url = "http://localhost/DessertShop/index.html"
+        Write-Host "Testing access to $url"
+        try {
+            $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10
+            if ($response.StatusCode -eq 200) {
+                Write-Host "✓ DessertShop is accessible."
+                Write-Host "Preview of page content:"
+                Write-Host $response.Content.Substring(0, [Math]::Min(300, $response.Content.Length))
+            } else {
+                Write-Host "✗ DessertShop returned status code $($response.StatusCode)"
+                exit 1
+            }
+        } catch {
+            Write-Host "✗ Failed to access DessertShop: $_"
+            exit 1
+        }
+
+    # 9. Verify CSV file exists in TestScript folder
     - name: Verify CSV file
       shell: powershell
       run: |
         dir .\TestScript
-        dir .
-        python -c "import os; print('CSV exists:', os.path.exists('test_cases.csv'))"
+        python -c "import os; print('CSV exists:', os.path.exists('TestScript/test_cases.csv'))"
 
-    # 8. Run Selenium tests
+    # 10. Run Selenium tests from TestScript directory
     - name: Run Selenium Tests on Windows
-      run: |
-        python ./TestScript/selenium_test.py
-        
+      working-directory: ./TestScript
+      run: python selenium_test.py
