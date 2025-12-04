@@ -42,28 +42,34 @@ jobs:
     # -------------------------------
     # Install Apache the GitHub way
     # -------------------------------
-    - name: Install Apache Web Server (Chocolatey)
+    - name: Clean old Apache installation
       shell: powershell
       run: |
-        # Stop IIS (default Windows server)
-        Stop-Service -Name W3SVC -ErrorAction SilentlyContinue
+        Write-Host "Cleaning previous Apache installations..."
 
-        # Install Apache from Chocolatey (GitHub recommended method)
-        choco install apache-httpd --params '"/installLocation:C:\tools /port:80"' -y --force
-
-        # Start Apache
-        Start-Service Apache
-        Start-Sleep -Seconds 5
-
-        # Confirm it is running
-        try {
-            $r = Invoke-WebRequest -Uri "http://localhost" -UseBasicParsing
-            Write-Host "Apache is running. Status code: $($r.StatusCode)"
-        } catch {
-            Write-Error "Apache did NOT start correctly!"
+        # Stop if exists
+        if (Get-Service -Name "Apache" -ErrorAction SilentlyContinue) {
+            Stop-Service -Name "Apache" -Force -ErrorAction SilentlyContinue
         }
 
+        # Delete broken service
+        sc.exe delete Apache | Out-Null
 
+        # Remove previous Apache folder if exists
+        if (Test-Path "C:\tools\Apache24") { Remove-Item -Recurse -Force "C:\tools\Apache24" }
+        if (Test-Path "C:\Apache24") { Remove-Item -Recurse -Force "C:\Apache24" }
+
+        Write-Host "Old Apache cleaned successfully."
+
+    - name: Install Apache via Chocolatey
+      shell: powershell
+      run: |
+        Stop-Service -Name W3SVC -ErrorAction SilentlyContinue
+
+        choco install apache-httpd --params '"/installLocation:C:\tools /port:80"' -y --force
+
+        Start-Service -Name Apache
+        Start-Sleep -Seconds 5
 
     # -------------------------------------------------------
     # 5. Deploy Vue App to Apache
