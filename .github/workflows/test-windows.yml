@@ -69,13 +69,13 @@ jobs:
         try {
             $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10
             if ($response.StatusCode -eq 200) {
-                Write-Host "✓ DessertShop is accessible"
+                Write-Host "DessertShop is accessible"
             } else {
-                Write-Host "✗ DessertShop returned status: $($response.StatusCode)"
+                Write-Host "DessertShop returned status: $($response.StatusCode)"
                 exit 1
             }
         } catch {
-            Write-Host "✗ Failed to access DessertShop: $_"
+            Write-Host "Failed to access DessertShop"
             exit 1
         }
 
