@@ -46,26 +46,29 @@ jobs:
         Start-Process "C:\tools\Apache24\bin\httpd.exe"
         Start-Sleep -Seconds 10
 
-    # 8. Verify DessertShop is accessible
     - name: Test DessertShop access
       shell: powershell
       run: |
         $url = "http://localhost/DessertShop/index.html"
         Write-Host "Testing access to $url"
+
         try {
             $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10
             if ($response.StatusCode -eq 200) {
-                Write-Host "✓ DessertShop is accessible."
+                Write-Host "DessertShop is accessible."
                 Write-Host "Preview of page content:"
                 Write-Host $response.Content.Substring(0, [Math]::Min(300, $response.Content.Length))
-            } else {
-                Write-Host "✗ DessertShop returned status code $($response.StatusCode)"
+            }
+            else {
+                Write-Host "DessertShop returned status code $($response.StatusCode)"
                 exit 1
             }
-        } catch {
-            Write-Host "✗ Failed to access DessertShop: $_"
+        }
+        catch {
+            Write-Host "Failed to access DessertShop: $_"
             exit 1
         }
+
 
     # 9. Verify CSV file exists in TestScript folder
     - name: Verify CSV file
