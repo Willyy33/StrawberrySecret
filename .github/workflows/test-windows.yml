@@ -41,11 +41,8 @@ jobs:
     - name: Start Apache
       shell: powershell
       run: |
-        net start Apache
-
-    # Wait for server
-    - name: Wait for server to start
-      run: timeout 5
+        Start-Process "C:\tools\Apache24\bin\httpd.exe"
+        Start-Sleep -Seconds 5
 
     # Run Selenium Tests (Chrome)
     - name: Run Selenium tests
