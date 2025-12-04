@@ -9,16 +9,23 @@ jobs:
     timeout-minutes: 30
     
     steps:
-    # -------------------------------
     # 1. Checkout repository
-    # -------------------------------
     - name: Checkout repository
       uses: actions/checkout@v4
 
-    
-    # -------------------------------
+    # 2. Install Firefox ESR 128
+    - name: Install Firefox ESR 128
+      shell: powershell
+      run: |
+        $version = "128.0esr"
+        $url = "https://ftp.mozilla.org/pub/firefox/releases/$version/win64/en-US/Firefox%20Setup%20$version.exe"
+        Invoke-WebRequest -Uri $url -OutFile firefox_installer.exe
+        Start-Process firefox_installer.exe -ArgumentList "/S" -Wait
+
+        # Add to PATH
+        echo "C:\Program Files\Mozilla Firefox" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
     # 3. Install Geckodriver 0.36.0
-    # -------------------------------
     - name: Install Geckodriver 0.36.0
       shell: powershell
       run: |
@@ -27,101 +34,66 @@ jobs:
         Expand-Archive geckodriver.zip -DestinationPath "$env:USERPROFILE\geckodriver"
         echo "$env:USERPROFILE\geckodriver" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
-    # -------------------------------
     # 4. Verify Browser + Driver
-    # -------------------------------
     - name: Verify Firefox and Geckodriver Version
       shell: powershell
       run: |
-        Write-Host "Firefox Version:"
-        & "C:\Program Files\Mozilla Firefox\firefox.exe" --version
-        
-        Write-Host "`nGeckodriver Version:"
+        firefox --version
         geckodriver --version
 
-    # -------------------------------
     # 5. Setup Python
-    # -------------------------------
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
         python-version: "3.13"
-        cache: 'pip'
-        cache-dependency-path: 'requirements.txt'
-        
+
     - name: Install Python dependencies
       run: |
         python -m pip install --upgrade pip
         pip install -r requirements.txt
 
-    # -------------------------------
-    # 6. Install Apache
-    # -------------------------------
+    # 6. Install Apache (Chocolatey)
     - name: Install Apache Web Server
       shell: powershell
       run: |
-        Stop-Service -Name w3svc -ErrorAction SilentlyContinue
+        choco install apache-httpd -y --force
 
-        choco install apache-httpd --params "/installLocation:C:\Apache24" -y --force
-        
         # Start Apache
-        & "C:\Apache24\bin\httpd.exe" -k start -n "Apache2.4"
+        & "C:\tools\Apache24\bin\httpd.exe" -k start
         Start-Sleep -Seconds 5
 
-    # -------------------------------
-    # 7. Deploy Vue App to Apache
-    # -------------------------------
+    # 7. Deploy DessertShop
     - name: Deploy DessertShop to Apache
       shell: powershell
       run: |
-        $dest = "C:\Apache24\htdocs\DessertShop"
+        $dest = "C:\tools\Apache24\htdocs\DessertShop"
         New-Item -ItemType Directory -Force -Path $dest
         Copy-Item -Recurse -Force ".\DessertShop\*" "$dest\"
 
-    # -------------------------------
-    # 8. Verify Apache Deployment
-    # -------------------------------
-    - name: Verify Apache is Serving DessertShop
+    # 8. Verify Apache URL
+    - name: Verify Apache Served Site
       shell: powershell
       run: |
-        Write-Host "Listing Apache folder:"
-        Get-ChildItem "C:\Apache24\htdocs\DessertShop"
+        Get-ChildItem "C:\tools\Apache24\htdocs\DessertShop"
+        Invoke-WebRequest "http://localhost/DessertShop/" -UseBasicParsing
 
-        Write-Host "`nChecking URL http://localhost/DessertShop/ ..."
-        try {
-            $r = Invoke-WebRequest -Uri "http://localhost/DessertShop/" -UseBasicParsing
-            Write-Host "Apache is running. Status code: $($r.StatusCode)"
-        } catch {
-            Write-Error "ERROR: Apache did not serve DessertShop"
-        }
-
-    # -------------------------------
-    # 9. Debug CSV Exists
-    # -------------------------------
+    # 9. CSV Debug
     - name: Verify CSV file
       shell: powershell
       run: |
-        echo "=== TestScript directory ==="
         Get-ChildItem .\TestScript
-        echo "`n=== Root directory ==="
-        Get-ChildItem .
-        echo "`n=== CSV file exists? ==="
         python - <<EOF
         import os
         print("CSV exists:", os.path.exists("test_cases.csv"))
         EOF
 
-    # -------------------------------
     # 10. Run Selenium Tests
-    # -------------------------------
     - name: Run Selenium Tests
       shell: powershell
       run: |
         python ./TestScript/selenium_test.py
 
-    # -------------------------------
-    # 11. Cleanup Apache
-    # -------------------------------
+    # 11. Stop Apache
     - name: Stop Apache
       if: always()
       shell: powershell
