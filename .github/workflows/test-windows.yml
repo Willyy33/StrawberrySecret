@@ -9,15 +9,11 @@ jobs:
     timeout-minutes: 30
 
     steps:
-    # -------------------------------------------------------
     # 1. Checkout repository
-    # -------------------------------------------------------
     - name: Checkout repository
       uses: actions/checkout@v4
 
-    # -------------------------------------------------------
     # 2. Install Geckodriver 0.36.0
-    # -------------------------------------------------------
     - name: Install Geckodriver 0.36.0
       shell: powershell
       run: |
@@ -26,9 +22,7 @@ jobs:
         Expand-Archive geckodriver.zip -DestinationPath "$env:USERPROFILE\geckodriver"
         echo "$env:USERPROFILE\geckodriver" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
-    # -------------------------------------------------------
-    # 3. Install Python
-    # -------------------------------------------------------
+    # 3. Setup Python
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
@@ -39,28 +33,7 @@ jobs:
         pip install --upgrade pip
         pip install -r requirements.txt
 
-    # -------------------------------
-    # Install Apache the GitHub way
-    # -------------------------------
-    - name: Clean old Apache installation
-      shell: powershell
-      run: |
-        Write-Host "Cleaning previous Apache installations..."
-
-        # Stop if exists
-        if (Get-Service -Name "Apache" -ErrorAction SilentlyContinue) {
-            Stop-Service -Name "Apache" -Force -ErrorAction SilentlyContinue
-        }
-
-        # Delete broken service
-        sc.exe delete Apache | Out-Null
-
-        # Remove previous Apache folder if exists
-        if (Test-Path "C:\tools\Apache24") { Remove-Item -Recurse -Force "C:\tools\Apache24" }
-        if (Test-Path "C:\Apache24") { Remove-Item -Recurse -Force "C:\Apache24" }
-
-        Write-Host "Old Apache cleaned successfully."
-
+    # 4. Install Apache via Chocolatey (default path)
     - name: Install Apache via Chocolatey
       shell: powershell
       run: |
@@ -71,27 +44,15 @@ jobs:
         Start-Service -Name Apache
         Start-Sleep -Seconds 5
 
-    - name: Detect Real Apache htdocs
-      id: apachedocroot
+    # 5. Deploy DessertShop to default Apache htdocs
+    - name: Deploy DessertShop
       shell: powershell
       run: |
-        $svc = Get-WmiObject Win32_Service -Filter "Name='Apache'"
-        $path = $svc.PathName -replace '"',''
-        $apacheRoot = Split-Path $path -Parent
-        $htdocs = Join-Path $apacheRoot "htdocs"
-        Write-Host "htdocs=$htdocs" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+        $dest = "C:\tools\Apache24\htdocs\DessertShop"
+        New-Item -ItemType Directory -Force -Path $dest
+        Copy-Item ".\DessertShop\*" "$dest" -Recurse -Force
 
-    - name: Deploy DessertShop to Real Apache
-      shell: powershell
-      run: |
-        $htdocs = "${{ steps.apachedocroot.outputs.htdocs }}"
-        New-Item -ItemType Directory -Force -Path "$htdocs\DessertShop"
-        Copy-Item ".\DessertShop\*" "$htdocs\DessertShop" -Recurse -Force
-
-
-    # -------------------------------------------------------
-    # 6. Verify Apache is working
-    # -------------------------------------------------------
+    # 6. Verify Apache deployment
     - name: Verify Apache Deployment
       shell: powershell
       run: |
@@ -104,10 +65,8 @@ jobs:
           exit 1
         }
 
-    # -------------------------------------------------------
-    # 7. Check CSV
-    # -------------------------------------------------------
-    - name: Check test_cases.csv exists
+    # 7. Verify CSV file exists
+    - name: Check test_cases.csv
       shell: powershell
       run: |
         python - <<EOF
@@ -115,17 +74,13 @@ jobs:
         print("test_cases.csv exists:", os.path.exists("test_cases.csv"))
         EOF
 
-    # -------------------------------------------------------
     # 8. Run Selenium Tests
-    # -------------------------------------------------------
     - name: Run Selenium Tests
       shell: powershell
       run: |
         python ./TestScript/selenium_test.py
 
-    # -------------------------------------------------------
-    # 9. Stop Apache ALWAYS
-    # -------------------------------------------------------
+    # 9. Stop Apache (always)
     - name: Stop Apache
       if: always()
       shell: powershell
