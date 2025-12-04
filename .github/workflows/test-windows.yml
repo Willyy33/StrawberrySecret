@@ -1,71 +1,52 @@
 name: Windows Selenium Tests
 
-# 1. Allow manual triggering
 on:
   workflow_dispatch:
 
 jobs:
   selenium-test-windows:
     runs-on: windows-latest
-    timeout-minutes: 30  # 30-minute timeout
+    timeout-minutes: 30
 
     steps:
-    # 2. Checkout repository code
+    # 1. Checkout repository
     - name: Checkout repository
       uses: actions/checkout@v3
 
-    # 3. Install Firefox ESR 128
-    - name: Install Firefox ESR 128
-      shell: powershell
-      run: |
-        choco install FirefoxESR --version 128.9.0 -y --no-progress
-        # Add Firefox ESR to PATH
-        $env:PATH += ";C:\Program Files\Mozilla Firefox ESR\"
-        echo "C:\Program Files\Mozilla Firefox ESR\" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-
-    # 4. Install Geckodriver (Windows)
-    - name: Install Geckodriver
-      shell: powershell
-      run: |
-        Invoke-WebRequest -Uri "https://github.com/mozilla/geckodriver/releases/download/v0.36.0/geckodriver-v0.36.0-win64.zip" -OutFile "geckodriver.zip"
-        Expand-Archive geckodriver.zip -DestinationPath "$env:USERPROFILE\geckodriver"
-        # Add Geckodriver to PATH
-        $env:PATH += ";$env:USERPROFILE\geckodriver"
-        echo "$env:USERPROFILE\geckodriver" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-    
-    # 5. Setup Python for Selenium tests
+    # 2. Setup Python
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
         python-version: "3.13"
 
+    # 3. Install Python dependencies
     - name: Install Python dependencies
       run: |
         python -m pip install --upgrade pip
         pip install -r requirements.txt
-        
-    # 6. Install Apache on Windows using Chocolatey
+
+    # 4. Install Apache using Chocolatey
     - name: Install Apache Web Server (Windows)
       shell: powershell
       run: |
         choco install apache-httpd --force --no-progress
-        
-    # 7. Configure Apache document root and copy your project
+
+    # 5. Configure Apache document root and copy project files
     - name: Configure Apache and copy project files
       shell: powershell
       run: |
         $apache = "C:\tools\Apache24\htdocs\DessertShop"
         if (!(Test-Path $apache)) { New-Item -ItemType Directory -Path $apache }
         Copy-Item -Path ".\DessertShop\*" -Destination $apache -Recurse -Force
-        
-    # 8. Start Apache on Windows
+
+    # 6. Start Apache
     - name: Start Apache server
       shell: powershell
       run: |
         Start-Process "C:\tools\Apache24\bin\httpd.exe"
-        Start-Sleep -Seconds 5
-        
-    # 9. Ensure the CSV test file exists and print path (debugging)
+        Start-Sleep -Seconds 10
+
+    # 7. Verify CSV file (debug)
     - name: Verify CSV file
       shell: powershell
       run: |
@@ -73,7 +54,7 @@ jobs:
         dir .
         python -c "import os; print('CSV exists:', os.path.exists('test_cases.csv'))"
 
-    # 10. Run Selenium tests
+    # 8. Run Selenium tests
     - name: Run Selenium Tests on Windows
       run: |
         python ./TestScript/selenium_test.py
