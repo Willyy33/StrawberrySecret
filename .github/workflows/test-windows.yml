@@ -12,6 +12,23 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
+    # Install Firefox + GeckoDriver (Windows)
+    - name: Install Firefox + GeckoDriver
+      shell: powershell
+      run: |
+        # Install Firefox
+        choco install firefox --yes --force
+        # Install matching GeckoDriver
+        choco install geckodriver --yes --force
+        
+        # Optional: check installed versions
+        $firefox_path = "${env:ProgramFiles}\Mozilla Firefox\firefox.exe"
+        $version = (& $firefox_path --version) -replace 'Mozilla Firefox ', ''
+        Write-Host "Firefox version installed: $version"
+        
+        $geckodriver_version = (& geckodriver --version) -split ' ' | Select-Object -First 1
+        Write-Host "GeckoDriver version installed: $geckodriver_version"
+
     # Python setup
     - name: Set up Python
       uses: actions/setup-python@v6
@@ -23,18 +40,18 @@ jobs:
     - name: Install Python dependencies
       run: python -m pip install -r requirements.txt
 
-    # Install Apache + PHP
-    - name: Install Apache + PHP
+    # Install Apache and PHP
+    - name: Install Apache and PHP
       shell: powershell
       run: |
-        choco install apache-httpd --force
-        choco install php --force
+        choco install apache-httpd --force --no-progress
+        choco install php --force --no-progress
 
     # Configure Apache DocumentRoot
     - name: Configure Apache web root
       shell: powershell
       run: |
-        $htdocs = "C:\tools\Apache24\htdocs"
+        $htdocs = "C:\tools\Apache24\htdocs\DessertShop"
         New-Item -Path $htdocs -ItemType Directory -Force
         Copy-Item -Path ".\DessertShop\*" -Destination $htdocs -Recurse -Force
 
@@ -49,7 +66,7 @@ jobs:
     - name: Wait for website
       shell: powershell
       run: |
-        $url = "http://127.0.0.1/"  # adjusted to match htdocs root
+        $url = "http://127.0.0.1/DessertShop/"  # adjusted to match htdocs root
         $maxRetries = 15
         $waitSec = 3
         $i = 0
