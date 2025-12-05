@@ -1,133 +1,177 @@
-import unittest
+import pytest
 import time
 import shutil
 import csv
-import os
-from datetime import datetime
 from selenium import webdriver
 from selenium.webdriver.common.by import By
-from selenium.webdriver.firefox.service import Service as FirefoxService
 from selenium.webdriver.firefox.options import Options as FirefoxOptions
+from selenium.webdriver.firefox.service import Service as FirefoxService
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import (
-    WebDriverException,
-    NoSuchElementException,
-    TimeoutException
-)
+import os
+from selenium.common.exceptions import WebDriverException
 
-class TestMenuCalculation(unittest.TestCase):
-    def setUp(self):
-        """Runs before EACH test method - special name"""
-        # Use when running locally using Firefox and geckodriver executables        
+# Function to load CSV data
+def get_test_data():
+    """Load test cases from CSV file."""
+    CSV_PATH = os.path.join(os.path.dirname(__file__), "test_cases.csv")
+    if not os.path.exists(CSV_PATH):
+        raise FileNotFoundError(f"CSV file not found: {CSV_PATH}")
+    
+    test_data = []
+    try:
+        with open(CSV_PATH, "r", encoding="utf-8") as file:
+            reader = csv.DictReader(file)
+            for i, row in enumerate(reader, start=1): # i = test case number
+                test_data.append((i, *row.values()))
+    except Exception as e:
+        raise Exception(f"Failed to read CSV file: {e}")
+    
+    return test_data
+
+class TestMenuCalculation:
+    @classmethod
+    def setup_class(cls):
+        """Initialize Firefox browser and setup directories."""
+        # Setup Firefox
         options = FirefoxOptions()
-        
+
         # Setup browser size
-        options.add_argument("--width=2560")
-        options.add_argument("--height=1440")
+        options.add_argument("--width=1920")
+        options.add_argument("--height=1080")
         options.add_argument("--headless")
         options.add_argument("--no-sandbox")
         options.add_argument("--disable-dev-shm-usage")
 
         # Invoke Firefox browser, maximize browser window
-        try:
+        try: 
             service = FirefoxService()
-            self.driver = webdriver.Firefox(service=service, options=options)
-            self.driver.maximize_window()
+            cls.driver = webdriver.Firefox(service=service, options=options)
+            cls.driver.maximize_window()
         except WebDriverException as e:
             raise Exception(f"Browser failed to start: {e}")
 
-        # Create screenshots folder if not exist
-        os.makedirs("screenshots", exist_ok=True)
-
-        # Prepare results list
-        self.results = []
-
-        # Load test cases from CSV
+        # Create screenshots directory
+        cls.scr_dir = 'screenshots'
         try:
-            CSV_PATH = os.path.join(os.path.dirname(__file__), "test_cases.csv")
-            self.test_cases = []
-            with open(CSV_PATH, "r") as file:
-                reader = csv.DictReader(file)
-                for row in reader:
-                    self.test_cases.append(row)
+            if os.path.exists(cls.scr_dir):
+                shutil.rmtree(cls.scr_dir)
+            os.makedirs(cls.scr_dir, exist_ok=True)
         except Exception as e:
-            raise Exception(f"Failed to load test_cases.csv: {e}")
+            raise Exception(f"Failed to create screenshot directory: {e}")
 
-    def tearDown(self):
-        """Safe browser shutdown after each test"""
+    @classmethod
+    def teardown_class(cls):
+        """Close browser after all tests."""
         try:
-            time.sleep(3)
-            self.driver.close()
-        except:
+            time.sleep(1)
+            cls.driver.quit()
+        except Exception:
             pass
 
-    def scroll_into_view(self, element):
-        self.driver.execute_script("arguments[0].scrollIntoView({behavior: 'instant', block: 'center'});", element)
-        time.sleep(0.3)
-    
-    def test_menu_calculation(self):
-        """Run all test cases from CSV."""
+    # Load all test cases from CSV and run one test per row
+    @pytest.mark.parametrize(
+        "test_case_number,expected,discount,qty1,qty2,qty3,qty4,qty5,qty6,qty7,qty8",
+        get_test_data()
+    )
+
+    def test_menu_calculation(self, test_case_number, expected, discount, qty1, qty2, qty3, qty4, qty5, qty6, qty7, qty8):
         driver = self.driver
+        error_message = None
 
-        for i, case in enumerate(self.test_cases, start=1):
-            expected_value = case["expected"]
-            discount_setting = case["discount"]
-            qtys = [case[f"qty{x}"] for x in range(1, 9)]
+        # Website access point
+        try:
+            driver.get("http://localhost:8080/DessertShop/#/")
+        except Exception as e:
+            error_message = f"Failed to access website: {e}"
+            pytest.fail(error_message)
 
-            try:
-                # Load website
-                driver.get("http://localhost/DessertShop/#/")
+        # Toggle discount
+        try:
+            toggle = WebDriverWait(driver, 5).until(
+                EC.element_to_be_clickable((By.NAME, "discount"))
+            )
+            is_checked = toggle.is_selected()
 
-                # Toggle the discount button according to csv 
-                toggle = WebDriverWait(driver, 10).until(EC.visibility_of_element_located((By.NAME, "discount")))
-                self.scroll_into_view(toggle)
-                is_checked = toggle.is_selected()
-                if discount_setting == "ON" and not is_checked: 
-                    toggle.click() 
-                elif discount_setting == "OFF" and is_checked: 
-                    toggle.click()
-                time.sleep(0.5)
+            if discount.upper() == "ON" and not is_checked:
+                toggle.click()
+            elif discount.upper() == "OFF" and is_checked:
+                toggle.click()
 
-                # Input quantities
-                for index in range(1, 9):
-                    name = f"qty{index}"
-                    input_field = driver.find_element(By.NAME, name)
-                    self.scroll_into_view(input_field)
-                    input_field.clear()
-                    input_field.send_keys(qtys[index - 1])
-                    time.sleep(0.2)
+        except Exception as e:
+            error_message = f"Discount toggle not found or not clickable: {e}"
+            self.save_screenshot(test_case_number, "failed")
+            pytest.fail(error_message)
 
-                # Click calculate button
-                time.sleep(1)
-                button = driver.find_element(By.NAME, 'submit_button')
-                self.scroll_into_view(button)
-                button.click()
-                time.sleep(2)
+        # Fill quantity input fields
+        qty_values = [qty1, qty2, qty3, qty4, qty5, qty6, qty7, qty8]
 
-                # Read total amount result
-                actual_value = driver.find_element(By.NAME, 'total_amount').text
+        try:
+            # Insert value into each input fields through a loop
+            for i, qty in enumerate(qty_values, start=1):
+                field = WebDriverWait(driver, 5).until(
+                    EC.visibility_of_element_located((By.NAME, f"qty{i}"))
+                )
+                field.clear()
+                field.send_keys(qty)
+        except Exception as e:
+            error_message = f"Failed to enter quantity input: {e}"
+            self.save_screenshot(test_case_number, "failed")
+            pytest.fail(error_message)
 
-                # PASS / FAIL checks
-                if actual_value == expected_value:
-                    print(f"Test Case {i} PASSED")
-                    result_type = "pass"
-                else:
-                    print(f"Test Case {i} FAILED")
-                    result_type = "fail"
+        # Wait for 2 seconds before proceeding to next page
+        time.sleep(2)
 
-                print(f"Discount: {discount_setting}")
-                print(f"Inputs: {qtys}")
-                print(f"Expected: {expected_value}, Actual: {actual_value}\n")
+        # Submit order
+        try:
+            submit_btn = WebDriverWait(driver, 5).until(
+                EC.element_to_be_clickable((By.NAME, "submit_button"))
+            )
+            submit_btn.click()
+        except Exception as e:
+            error_message = f"Submit button not found or not clickable: {e}"
+            self.save_screenshot(test_case_number, "failed")
+            pytest.fail(error_message)
 
-                # Screenshot
-                #driver.get_full_page_screenshot_as_file(f"screenshots/testcase_{i}_{result_type}.png")
-                self.results.append(f"Test {i}: {result_type.upper()}")
+        # Get the actual value from the website
+        try:
+            total_elem = WebDriverWait(driver, 5).until(
+                EC.visibility_of_element_located((By.NAME, "total_amount"))
+            )
+            actual_value = total_elem.text
+        except Exception as e:
+            error_message = f"Could not read total_amount field: {e}"
+            self.save_screenshot(test_case_number, "failed")
+            pytest.fail(error_message)
 
-            except (WebDriverException, NoSuchElementException, TimeoutException) as e:
-                print(f"Test Case {i} ERROR: {e}\n")
-                #driver.save_screenshot(f"screenshots/testcase_{i}_error.png")
-                self.results.append(f"Test {i}: ERROR ({e})")
+        # Get test case result (passes/failed)
+        if actual_value == expected:
+            result_type = "passed"
+        else:
+            result_type = "failed"
+        
+        # Print test case output to console
+        print(f"Test Case {test_case_number} {result_type.upper()}")
+        print(f"Discount: {discount}")
+        print(f"Inputs: {[qty1, qty2, qty3, qty4, qty5, qty6, qty7, qty8]}")
+        print(f"Expected: {expected}, Actual: {actual_value}")
 
-if __name__ == "__main__":
-    unittest.main()
+        # Save screenshot
+        self.save_screenshot(test_case_number, result_type)
+        
+        # Assert to make pytest recognize pass/fail
+        assert actual_value == expected, f"Expected {expected}, but got {actual_value}"
+    
+    # Save a full page screenshot for the given test case
+    def save_screenshot(self, test_case_number, result_type):
+        filename = f"testcase_{test_case_number}_{result_type}.png"
+        filepath = os.path.join(self.scr_dir, filename)
+        try:
+            self.driver.save_full_page_screenshot(filepath)
+        except Exception as e:
+            print(f"Screenshot Failed: {e}")
+
+        # Store the screenshot path for hook to pick up
+        if not hasattr(self, "_last_screenshot"):
+            self._last_screenshot = {}
+        self._last_screenshot[result_type] = filepath

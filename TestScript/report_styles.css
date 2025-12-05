@@ -1,0 +1,107 @@
+body {
+    color: black;
+}
+
+/* Dashboard Layout */
+.dashboard {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin: 30px 0;
+    max-width: 1200px;
+}
+
+/* Metric Cards */
+.metric-card {
+    background-color:blueviolet;
+    color: white;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.metric-card.metric-passed {
+    background-color: #28a745; 
+}
+
+.metric-card.metric-failed {
+    background-color: #dc3545; 
+}
+
+.metric-card.metric-total {
+    background-color: #007bff; 
+}
+
+.metric-value {
+    font-size: 48px;
+    font-weight: bold;
+    margin: 10px 0;
+}
+
+.metric-label {
+    font-size: 14px;
+    opacity: 0.9;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+/* Pass Rate Section */
+.pass-rate-container {
+    margin: 20px 0;
+}
+
+.section-title {
+    margin-bottom: 10px;
+}
+
+.pass-rate-bar {
+    background: #e0e0e0;
+    height: 30px;
+    border-radius: 15px;
+    overflow: hidden;
+    position: relative;
+}
+
+.pass-rate-fill {
+    background: linear-gradient(90deg, #11998e 0%, #38ef7d 100%);
+    height: 100%;
+    transition: width 1s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: bold;
+}
+
+.metrics-table {
+    border-collapse: collapse;
+}
+
+.metrics-table tr {
+    border-bottom: 1px solid #ddd;
+}
+
+.metrics-table tr:last-child {
+    border-bottom: none;
+}
+
+.metric-name {
+    padding: 8px;
+    font-weight: bold;
+}
+
+.metric-data {
+    padding: 8px;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .dashboard {
+        grid-template-columns: 1fr;
+    }
+    
+    .metric-value {
+        font-size: 36px;
+    }
+}
