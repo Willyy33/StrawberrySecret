@@ -32,7 +32,7 @@ class TestMenuCalculation(unittest.TestCase):
         # Invoke Firefox browser, maximize browser window
         try:
             service = FirefoxService()
-            self.driver = webdriver.Chrome(service=service, options=options)
+            self.driver = webdriver.Firefox(service=service, options=options)
             self.driver.maximize_window()
         except WebDriverException as e:
             raise Exception(f"Browser failed to start: {e}")
@@ -77,7 +77,7 @@ class TestMenuCalculation(unittest.TestCase):
 
             try:
                 # Load website
-                driver.get("http://127.0.0.1/#/")
+                driver.get("http://localhost/DessertShop/#/")
 
                 # Toggle the discount button according to csv 
                 toggle = WebDriverWait(driver, 10).until(EC.visibility_of_element_located((By.NAME, "discount")))

@@ -12,22 +12,13 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    # Install Firefox + GeckoDriver (Windows)
+    # Install Firefox + GeckoDriver
     - name: Install Firefox + GeckoDriver
       shell: powershell
       run: |
-        # Install Firefox
-        choco install firefox --yes --force --no-progress
-        # Install matching GeckoDriver
-        choco install geckodriver --yes --force --no-progress
-        
-        # Optional: check installed versions
-        $firefox_path = "${env:ProgramFiles}\Mozilla Firefox\firefox.exe"
-        $version = (& $firefox_path --version) -replace 'Mozilla Firefox ', ''
-        Write-Host "Firefox version installed: $version"
-        
-        $geckodriver_version = (& geckodriver --version) -split ' ' | Select-Object -First 1
-        Write-Host "GeckoDriver version installed: $geckodriver_version"
+        choco install firefox --yes --no-progress
+        choco install geckodriver --yes --no-progress
+        refreshenv
 
     # Python setup
     - name: Set up Python
@@ -40,40 +31,33 @@ jobs:
     - name: Install Python dependencies
       run: python -m pip install -r requirements.txt
 
-    # Install Apache and PHP
-    - name: Install Apache and PHP
+    # Install Apache + PHP
+    - name: Install Apache + PHP
       shell: powershell
       run: |
-        choco install apache-httpd --force --no-progress
-        choco install php --force --no-progress
+        choco install apache-httpd --force
+        choco install php --force
 
     # Configure Apache DocumentRoot
     - name: Configure Apache web root
       shell: powershell
       run: |
-        $htdocs = "C:\tools\Apache24\htdocs\DessertShop"
+        $htdocs = "C:\tools\Apache24\htdocs"
         New-Item -Path $htdocs -ItemType Directory -Force
-        Copy-Item -Path ".\DessertShop\*" -Destination $htdocs -Recurse -Force
-
-    - name: Start Apache (console mode)
+        Copy-Item -Path ".\DessertShop" -Destination $htdocs -Recurse -Force
+    
+    # Start Apache in the foreground
+    - name: Start Apache (foreground)
       shell: powershell
       run: |
-        $apache_bin = "C:\tools\Apache24\bin\httpd.exe"
-        $conf_file  = "C:\tools\Apache24\conf\httpd.conf"
-
-        # Start Apache as console app
-        Start-Process $apache_bin -ArgumentList "-k start" -PassThru
-        
-
-        # Give Apache time to start
-        Start-Sleep -Seconds 15
-
+        Start-Process "C:\tools\Apache24\bin\httpd.exe" -ArgumentList "-k", "start" -NoNewWindow -PassThru
+        Start-Sleep -Seconds 10  # give time to start
     # Check if the website is accessible
     - name: Wait for website
       shell: powershell
       run: |
-        $url = "http://127.0.0.1/DessertShop/"  # adjusted to match htdocs root
-        $maxRetries = 10
+        $url = "http://localhost/DessertShop/#/"  # adjusted to match htdocs root
+        $maxRetries = 15
         $waitSec = 3
         $i = 0
         while ($i -lt $maxRetries) {
