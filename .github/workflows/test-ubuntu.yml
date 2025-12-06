@@ -48,7 +48,7 @@ jobs:
     - name: Start http-server
       run: |
         echo "Starting web server..."
-        npx http-server ./ -p 8080 -a localhost &
+        npx http-server . -p 8080 -a localhost &
         sleep 10
 
     # Step 8: Run Selenium Tests
