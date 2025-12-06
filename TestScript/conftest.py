@@ -30,7 +30,7 @@ def pytest_runtest_makereport(item, call):
     # Attach screenshot
     test_instance = getattr(item, "instance", None)
     if test_instance and hasattr(test_instance, "_last_screenshot"):
-        status = "passed" if rep.passed else "failed"
+        status = "pass" if rep.passed else "fail"
         screenshot_path = test_instance._last_screenshot.get(status)
         if screenshot_path and os.path.exists(screenshot_path):
             rep.extras = getattr(rep, "extras", [])

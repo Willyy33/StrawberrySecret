@@ -40,7 +40,7 @@ jobs:
       with:
         node-version: '20'
 
-    # Step 6: Install npm dependencies
+    # Step 6: Install npm dependencies from package.json
     - name: Install npm dependencies
       run: npm install 
 
