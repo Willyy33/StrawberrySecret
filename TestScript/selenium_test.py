@@ -57,7 +57,7 @@ class TestMenuCalculation:
         options.add_argument("--disable-dev-shm-usage")
 
         # Invoke Firefox browser, maximize browser window
-        service = FirefoxService(geckodriver_path)
+        service = FirefoxService()
         cls.driver = webdriver.Firefox(service=service, options=options)
         cls.driver.maximize_window()
 
