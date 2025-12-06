@@ -11,21 +11,19 @@ start_time = None
 # Per-test screenshot hook
 @pytest.hookimpl(tryfirst=True, hookwrapper=True)
 def pytest_runtest_makereport(item, call):
-    global total_duration
     outcome = yield
     rep = outcome.get_result()
 
     if rep.when != "call":
         return
 
-    # Update counters and duration
+    # Update counters
     if rep.passed:
         test_stats["passed"] += 1
     elif rep.failed:
         test_stats["failed"] += 1
     elif rep.skipped:
         test_stats["skipped"] += 1
-    total_duration += getattr(rep, 'duration', 0.0)
 
     # Attach screenshot
     test_instance = getattr(item, "instance", None)
@@ -36,10 +34,14 @@ def pytest_runtest_makereport(item, call):
             rep.extras = getattr(rep, "extras", [])
             rep.extras.append(extras.image(screenshot_path, mime_type='image/png'))
 
+# Capture total duration from pytest session
+def pytest_sessionfinish(session, exitstatus):
+    global total_duration
+    total_duration = session._session_start_time and (datetime.now() - session._session_start_time).total_seconds() or 0.0
+
 # Session start time 
 def pytest_sessionstart(session):
-    global start_time
-    start_time = datetime.now()
+    session._session_start_time = datetime.now()
 
 # Metadata
 def pytest_configure(config):
@@ -64,15 +66,12 @@ def pytest_html_results_table_row(report, cells):
     cells.insert(1, f'<td class="col-time">{duration:.2f}s</td>')
     
     # Enhanced row styling based on outcome
-    if report.outcome == 'failed':
-        for i, cell in enumerate(cells):
-            cells[i] = cell.replace('<td', '<td style="background-color:#fee; border-left:4px solid #dc3545;"')
-    elif report.outcome == 'passed':
-        for i, cell in enumerate(cells):
-            cells[i] = cell.replace('<td', '<td style="border-left:4px solid #28a745;"')
-    elif report.outcome == 'skipped':
-        for i, cell in enumerate(cells):
-            cells[i] = cell.replace('<td', '<td style="background-color:#fff9e6; border-left:4px solid #ffc107;"')
+    # if report.outcome == 'failed':
+    #     for i, cell in enumerate(cells):
+    #         cells[i] = cell.replace('<td', '<td style="background-color:#fee; border-left:4px solid #dc3545;"')
+    # elif report.outcome == 'passed':
+    #     for i, cell in enumerate(cells):
+    #         cells[i] = cell.replace('<td', '<td style="border-left:4px solid #28a745;"')
 
 # Load custom CSS
 def load_custom_css():
