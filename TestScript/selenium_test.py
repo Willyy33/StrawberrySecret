@@ -93,7 +93,7 @@ class TestMenuCalculation:
 
         # Website access point
         try:
-            driver.get("http://localhost/DessertShop/#/")
+            driver.get("http://localhost:8080/DessertShop/#/")
         except Exception as e:
             error_message = f"Failed to access website: {e}"
             pytest.fail(error_message)
