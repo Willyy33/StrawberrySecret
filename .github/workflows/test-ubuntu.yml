@@ -40,15 +40,15 @@ jobs:
       with:
         node-version: '20'
 
-    # Step 6: Install http-server globally
-    - name: Install http-server globally
-      run: npm install -g http-server
+    # Step 6: Install npm dependencies
+    - name: Install npm dependencies
+      run: npm install
 
-    # Step 7: Start http-server
+    # Step 7: Start http-server using npm script
     - name: Start http-server
       run: |
         echo "Starting web server..."
-        npx http-server . -p 8080 -a localhost &
+        npm run start &
         sleep 10
 
     # Step 8: Run Selenium Tests
