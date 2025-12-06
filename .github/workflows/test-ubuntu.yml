@@ -42,7 +42,7 @@ jobs:
 
     # Step 6: Install npm dependencies
     - name: Install npm dependencies
-      run: npm ci
+      run: npm install
 
     # Step 7: Start http-server using npm script
     - name: Start http-server
