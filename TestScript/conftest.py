@@ -66,12 +66,12 @@ def pytest_html_results_table_row(report, cells):
     cells.insert(1, f'<td class="col-time">{duration:.2f}s</td>')
     
     # Enhanced row styling based on outcome
-    # if report.outcome == 'failed':
-    #     for i, cell in enumerate(cells):
-    #         cells[i] = cell.replace('<td', '<td style="background-color:#fee; border-left:4px solid #dc3545;"')
-    # elif report.outcome == 'passed':
-    #     for i, cell in enumerate(cells):
-    #         cells[i] = cell.replace('<td', '<td style="border-left:4px solid #28a745;"')
+    if report.outcome == 'failed':
+        for i, cell in enumerate(cells):
+            cells[i] = cell.replace('<td', '<td style="background-color:#fee; border-left:4px solid #dc3545;"')
+    elif report.outcome == 'passed':
+        for i, cell in enumerate(cells):
+            cells[i] = cell.replace('<td', '<td style="border-left:4px solid #28a745;"')
 
 # Load custom CSS
 def load_custom_css():
