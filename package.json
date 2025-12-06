@@ -1,10 +1,8 @@
 {
-  "name": "dessert-shop-web",
+  "name": "dessert-shop-tests",
   "version": "1.0.0",
-  "description": "Dessert shop web application dependencies",
-  "scripts": {
-    "start": "http-server . -p 8080 -a localhost"
-  },
+  "description": "Dependencies for Selenium testing",
+  "private": true,
   "dependencies": {
     "http-server": "^14.1.1"
   }
