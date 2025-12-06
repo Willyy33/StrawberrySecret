@@ -1,8 +1,9 @@
 {
-  "name": "dessert-shop-tests",
+  "name": "dessert-shop",
   "version": "1.0.0",
-  "description": "Dependencies for Selenium testing",
-  "private": true,
+  "scripts": {
+    "start": "http-server . -p 8080 -a 127.0.0.1"
+  },
   "dependencies": {
     "http-server": "^14.1.1"
   }
