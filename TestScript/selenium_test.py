@@ -154,7 +154,7 @@ class TestMenuCalculation:
 
         try:
             # Use pytest assertion
-            assert actual_value == expected, f"Expected {expected}, but got {actual_value}"
+            assert actual_value == expected, f"Value mismatch: Expected '{expected}' but got '{actual_value}'"
             
             # Take passed screenshot with custom function
             self.save_screenshot(test_id, "pass")
