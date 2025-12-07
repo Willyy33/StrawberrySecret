@@ -54,7 +54,7 @@ jobs:
         Start-Sleep -Seconds 10
 
     # Step 8: Run Selenium tests
-    - name: Run Selenium tests
+    - name: Run Selenium Test
       run: pytest ./TestScript/selenium_test.py --html=report.html --self-contained-html
 
     # Step 9: Upload HTML report and screenshots as artifacts
